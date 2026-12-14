@@ -288,38 +288,66 @@ La connexion à un véritable fournisseur d'envoi d'e-mails nécessite une inté
 
 L'application repose sur une architecture frontend modulaire associée à Firebase comme infrastructure Backend-as-a-Service.
 
-```text
-                   CLIENT / UTILISATEUR
-                           |
-                           |
-                    React Application
-                           |
-              +------------+------------+
-              |                         |
-         Storefront                Admin Dashboard
-              |                         |
-              +------------+------------+
-                           |
-                     Application Layer
-                           |
-          +----------------+----------------+
-          |                |                |
-      Components        Services         Utils
-          |                |                |
-          +----------------+----------------+
-                           |
-                     Firebase SDK
-                           |
-             +-------------+-------------+
-             |                           |
-       Firebase Auth               Cloud Firestore
-             |                           |
-       Authentication          Real-time Database
-             |                           |
-             +-------------+-------------+
-                           |
-                    Firebase Security
-                         Rules
+```mermaid
+flowchart TD
+
+    A["👤 Client / Utilisateur"]
+
+    B["⚛️ React Application"]
+
+    C["🛍️ Storefront"]
+    D["Admin Dashboard"]
+
+    E["Application Layer"]
+
+    F["Components"]
+    G["Services"]
+    H["Utils"]
+
+    I["🔥 Firebase SDK"]
+
+    J["🔐 Firebase Auth"]
+    K["☁️ Cloud Firestore"]
+
+    L["👤 Authentication"]
+    M["📊 Real-time Database"]
+
+    N["🛡️ Firebase Security Rules"]
+
+    A --> B
+
+    B --> C
+    B --> D
+
+    C --> E
+    D --> E
+
+    E --> F
+    E --> G
+    E --> H
+
+    F --> I
+    G --> I
+    H --> I
+
+    I --> J
+    I --> K
+
+    J --> L
+    K --> M
+
+    L --> N
+    M --> N
+
+    classDef frontend fill:#dbeafe,stroke:#2563eb,color:#000;
+    classDef app fill:#fde68a,stroke:#f59e0b,color:#000;
+    classDef firebase fill:#fed7aa,stroke:#ea580c,color:#000;
+    classDef security fill:#dcfce7,stroke:#16a34a,color:#000;
+
+    class A,B,C,D frontend;
+    class E,F,G,H app;
+    class I,J,K,L,M firebase;
+    class N security;
 ```
 
 ## 4.2. Couche présentation
