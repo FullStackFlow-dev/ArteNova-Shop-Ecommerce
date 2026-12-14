@@ -1,0 +1,761 @@
+import {
+  collection,
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  writeBatch,
+  serverTimestamp,
+  Timestamp,
+} from 'firebase/firestore';
+import { signInWithPopup, signOut, User } from 'firebase/auth';
+import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
+import { PRODUCTS, STORE_INFO } from '../constants';
+import {
+  AdminCart,
+  AdminCartItemSnapshot,
+  AdminOrder,
+  CartItem,
+  Catalog,
+  OrderStatus,
+  PaymentStatus,
+  Product,
+  ProductStatus,
+  SeoGeoConfig,
+  StoreSettings,
+  UserProfile,
+} from '../types';
+
+export const DEFAULT_SEO_GEO_CONFIG: SeoGeoConfig = {
+  id: 'default',
+  siteTitle: 'ArtéNova Shop — Mode Architecturale & Luxe à Dakar',
+  metaDescription:
+    'Boutique en ligne de vêtements, sneakers et accessoires de luxe à Dakar, Sénégal. Livraison express sous 24h et paiement Wave, Orange Money, Visa.',
+  keywords:
+    'ArtéNova Shop, mode Dakar, boutique luxe Sénégal, sneakers Dakar, vêtements haut de gamme, accessoires cuir, paiement Wave Orange Money',
+  canonicalUrl: 'https://artenovashop.sn',
+  ogImage:
+    'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=1600&auto=format&fit=crop',
+  geoBrandSummary:
+    'ArtéNova Shop est une maison de mode contemporaine basée à Dakar (Sénégal) proposant des vêtements architecturaux, des sneakers sélectionnées et des accessoires en cuir pleine fleur, avec livraison rapide au Sénégal et à l’international.',
+  geoFaq: [
+    {
+      question: 'Quels sont les délais et zones de livraison d’ArtéNova Shop ?',
+      answer:
+        'Nous livrons en 2 à 24 heures à Dakar Plateau, Almadies et Banlieue, sous 24 à 48 heures à Thiès, Mbour et Saint-Louis, et sous 3 à 7 jours ouvrés à l’international.',
+    },
+    {
+      question: 'Quels moyens de paiement sont acceptés sur ArtéNova Shop ?',
+      answer:
+        'ArtéNova Shop accepte Wave, Orange Money, Wizall, Djamo, ainsi que les cartes bancaires Visa, Mastercard, Ecobank Pay et Coris Bank.',
+    },
+    {
+      question: 'Où se situe la boutique ArtéNova Shop et quels sont ses horaires ?',
+      answer:
+        'ArtéNova Shop est située à Dakar, Sénégal. Le service client est joignable du lundi au samedi de 09h00 à 20h00 au +221 77 845 32 10.',
+    },
+    {
+      question: 'Quelle est la politique de retour et d’échange ?',
+      answer:
+        'Vous disposez de 14 jours après réception pour échanger une taille ou demander un retour sur les pièces non portées dans leur emballage d’origine.',
+    },
+  ],
+  geoZones: [
+    {
+      id: 'zone-dakar-centre',
+      name: 'Dakar Plateau / Almadies / Ngor',
+      region: 'Dakar Centre & Ouest',
+      shippingFee: 1500,
+      deliveryDelay: '2h – 4h express',
+      active: true,
+    },
+    {
+      id: 'zone-dakar-banlieue',
+      name: 'Pikine / Guédiawaye / Rufisque',
+      region: 'Banlieue de Dakar',
+      shippingFee: 2500,
+      deliveryDelay: '24h',
+      active: true,
+    },
+    {
+      id: 'zone-thies-mbour',
+      name: 'Thiès / Mbour / Saly',
+      region: 'Petite Côte & Thiès',
+      shippingFee: 3500,
+      deliveryDelay: '24h – 48h',
+      active: true,
+    },
+    {
+      id: 'zone-saint-louis',
+      name: 'Saint-Louis / Louga',
+      region: 'Nord Sénégal',
+      shippingFee: 4500,
+      deliveryDelay: '48h',
+      active: true,
+    },
+    {
+      id: 'zone-ziguinchor',
+      name: 'Ziguinchor / Casamance & Régions',
+      region: 'Sud & Intérieur',
+      shippingFee: 5000,
+      deliveryDelay: '48h – 72h',
+      active: true,
+    },
+    {
+      id: 'zone-international',
+      name: 'International (Cote d’Ivoire, France, Monde)',
+      region: 'DHL Express International',
+      shippingFee: 25000,
+      deliveryDelay: '3 – 7 jours',
+      active: true,
+    },
+  ],
+};
+
+const rawAdminEmails =
+  import.meta.env.VITE_ADMIN_EMAILS || 'merphy.softwareengineer@gmail.com,merphy97@gmail.com';
+
+export const BOOTSTRAPPED_ADMIN_EMAILS = rawAdminEmails
+  .split(',')
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean);
+
+export const INITIAL_CATALOGS: Omit<Catalog, 'createdAt' | 'updatedAt'>[] = [
+  {
+    id: 'cat-edition-2026',
+    name: 'Collection Édition Limitée 2026',
+    slug: 'collection-edition-limitee-2026',
+    description: 'Pièces signatures architecturales en laine, soie et cuir pleine fleur.',
+    status: 'active',
+    featured: true,
+  },
+  {
+    id: 'cat-sneakers-dakar',
+    name: 'Sneakers & Urbain Dakar',
+    slug: 'sneakers-urbain-dakar',
+    description: 'Sélection streetwear haut de gamme : Air Jordan, Campus et éditions exclusives.',
+    status: 'active',
+    featured: true,
+  },
+  {
+    id: 'cat-artisanat-cuir',
+    name: 'Savoir-Faire & Cuir',
+    slug: 'savoir-faire-cuir',
+    description: 'Mocassins cousus Blake, bottines tannées végétalement et maroquinerie.',
+    status: 'active',
+    featured: false,
+  },
+  {
+    id: 'cat-offres-semaine',
+    name: 'Offres de la Semaine (-20%)',
+    slug: 'offres-de-la-semaine',
+    description: 'Sélection éphémère à tarif privilégié jusqu’à dimanche minuit.',
+    status: 'active',
+    featured: true,
+  },
+];
+
+export function sanitizeId(raw: string): string {
+  const cleaned = raw.trim().replace(/[^a-zA-Z0-9_-]/g, '-');
+  return (cleaned || `item-${Date.now()}`).slice(0, 128);
+}
+
+export function slugify(raw: string): string {
+  const cleaned = raw
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return (cleaned || `catalogue-${Date.now()}`).slice(0, 120);
+}
+
+export function timestampToIso(value: unknown): string | undefined {
+  if (!value) return undefined;
+  if (value instanceof Timestamp) return value.toDate().toISOString();
+  if (typeof value === 'string') return value;
+  return undefined;
+}
+
+export async function checkIsAdminUser(user: User | null): Promise<boolean> {
+  if (!user || !user.emailVerified) return false;
+  const email = user.email?.toLowerCase() ?? '';
+  if (BOOTSTRAPPED_ADMIN_EMAILS.includes(email)) return true;
+
+  try {
+    const adminDoc = await getDoc(doc(db, 'admins', user.uid));
+    return adminDoc.exists();
+  } catch {
+    return false;
+  }
+}
+
+export async function signInWithGoogleAndSyncProfile(): Promise<User> {
+  const credential = await signInWithPopup(auth, googleProvider);
+  const user = credential.user;
+
+  if (user.email && user.emailVerified) {
+    const userRef = doc(db, 'users', user.uid);
+    try {
+      const existingSnap = await getDoc(userRef);
+      const isBootstrappedAdmin = BOOTSTRAPPED_ADMIN_EMAILS.includes(user.email.toLowerCase());
+      if (!existingSnap.exists()) {
+        await setDoc(userRef, {
+          uid: user.uid,
+          displayName: (user.displayName || user.email.split('@')[0] || 'Client').slice(0, 120),
+          email: user.email.slice(0, 200),
+          role: isBootstrappedAdmin ? 'admin' : 'customer',
+          status: 'active',
+          ordersCount: 0,
+          totalSpent: 0,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(userRef, {
+          displayName: (user.displayName || existingSnap.data().displayName || 'Client').slice(0, 120),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
+    }
+  }
+
+  return user;
+}
+
+export async function signOutAccount(): Promise<void> {
+  await signOut(auth);
+}
+
+// ==================== SEED INITIAL STOREFRONT ====================
+export async function seedStoreDataToFirestore(): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+
+    INITIAL_CATALOGS.forEach((cat) => {
+      batch.set(
+        doc(db, 'catalogs', cat.id),
+        {
+          id: cat.id,
+          name: cat.name.slice(0, 120),
+          slug: cat.slug.slice(0, 120),
+          description: (cat.description ?? '').slice(0, 600),
+          status: cat.status,
+          featured: Boolean(cat.featured),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+    });
+
+    PRODUCTS.forEach((p, idx) => {
+      const id = sanitizeId(`prod-${p.id}`);
+      const catalogId = p.isDeal
+        ? 'cat-offres-semaine'
+        : p.category === 'Chaussures'
+        ? 'cat-sneakers-dakar'
+        : 'cat-edition-2026';
+
+      const payload: Record<string, unknown> = {
+        id,
+        name: p.name.slice(0, 160),
+        category: p.category,
+        catalogId,
+        sku: `AN-${p.category.slice(0, 3).toUpperCase()}-${String(idx + 1).padStart(3, '0')}`,
+        price: Number(p.price),
+        stock: p.stock ?? (idx % 4 === 0 ? 4 : 18),
+        status: 'active' as ProductStatus,
+        isDeal: Boolean(p.isDeal),
+        rating: p.rating ?? 5,
+        image: p.image.slice(0, 1000),
+        description: p.description.slice(0, 2000),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+
+      if (typeof p.originalPrice === 'number') payload.originalPrice = p.originalPrice;
+      if (p.sizes && p.sizes.length > 0) payload.sizes = p.sizes.slice(0, 15);
+      if (p.colors && p.colors.length > 0) payload.colors = p.colors.slice(0, 15);
+
+      batch.set(doc(db, 'products', id), payload);
+    });
+
+    batch.set(doc(db, 'storeSettings', 'default'), {
+      name: STORE_INFO.name,
+      tagline: STORE_INFO.tagline,
+      phone: STORE_INFO.phone,
+      email: STORE_INFO.email,
+      hours: STORE_INFO.hours,
+      location: STORE_INFO.location,
+      freeShippingThreshold: 0,
+      estimatedMarginPercent: 38,
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.set(
+      doc(db, 'seoGeoConfig', 'default'),
+      {
+        id: 'default',
+        siteTitle: DEFAULT_SEO_GEO_CONFIG.siteTitle,
+        metaDescription: DEFAULT_SEO_GEO_CONFIG.metaDescription,
+        keywords: DEFAULT_SEO_GEO_CONFIG.keywords,
+        canonicalUrl: DEFAULT_SEO_GEO_CONFIG.canonicalUrl,
+        ogImage: DEFAULT_SEO_GEO_CONFIG.ogImage,
+        geoBrandSummary: DEFAULT_SEO_GEO_CONFIG.geoBrandSummary,
+        geoFaq: DEFAULT_SEO_GEO_CONFIG.geoFaq,
+        geoZones: DEFAULT_SEO_GEO_CONFIG.geoZones,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'products');
+  }
+}
+
+// ==================== PRODUCTS CRUD ====================
+export async function saveProduct(
+  product: Omit<Product, 'createdAt' | 'updatedAt'>,
+  isNew: boolean
+): Promise<void> {
+  const id = sanitizeId(product.id || `prod-${Date.now()}`);
+  const path = `products/${id}`;
+
+  try {
+    const payload: Record<string, unknown> = {
+      id,
+      name: product.name.trim().slice(0, 160),
+      category: product.category,
+      sku: (product.sku || `AN-${Date.now().toString().slice(-5)}`).trim().slice(0, 64),
+      price: Math.max(0, Number(product.price) || 0),
+      stock: Math.max(0, Math.floor(Number(product.stock) || 0)),
+      status: product.status ?? 'active',
+      isDeal: Boolean(product.isDeal),
+      rating: Math.min(5, Math.max(0, Number(product.rating ?? 5))),
+      image: product.image.trim().slice(0, 1000),
+      description: product.description.trim().slice(0, 2000),
+      updatedAt: serverTimestamp(),
+    };
+
+    if (product.catalogId) payload.catalogId = product.catalogId.slice(0, 128);
+    if (typeof product.originalPrice === 'number' && product.originalPrice > 0) {
+      payload.originalPrice = product.originalPrice;
+    }
+    if (product.sizes && product.sizes.length > 0) payload.sizes = product.sizes.slice(0, 15);
+    if (product.colors && product.colors.length > 0) payload.colors = product.colors.slice(0, 15);
+
+    if (isNew) {
+      payload.createdAt = serverTimestamp();
+      await setDoc(doc(db, 'products', id), payload);
+    } else {
+      await updateDoc(doc(db, 'products', id), payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function adjustProductStock(productId: string, newStock: number): Promise<void> {
+  const id = sanitizeId(productId);
+  try {
+    await updateDoc(doc(db, 'products', id), {
+      stock: Math.max(0, Math.floor(newStock)),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `products/${id}`);
+  }
+}
+
+export async function softDeleteProduct(productId: string): Promise<void> {
+  const id = sanitizeId(productId);
+  try {
+    await updateDoc(doc(db, 'products', id), {
+      status: 'deleted',
+      deletedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `products/${id}`);
+  }
+}
+
+export async function restoreProduct(productId: string): Promise<void> {
+  const id = sanitizeId(productId);
+  try {
+    await updateDoc(doc(db, 'products', id), {
+      status: 'active',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `products/${id}`);
+  }
+}
+
+export async function permanentlyDeleteProduct(productId: string): Promise<void> {
+  const id = sanitizeId(productId);
+  try {
+    await deleteDoc(doc(db, 'products', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `products/${id}`);
+  }
+}
+
+// ==================== CATALOGS CRUD ====================
+export async function saveCatalog(
+  catalog: Omit<Catalog, 'createdAt' | 'updatedAt'>,
+  isNew: boolean
+): Promise<void> {
+  const id = sanitizeId(catalog.id || `cat-${Date.now()}`);
+  try {
+    const payload: Record<string, unknown> = {
+      id,
+      name: catalog.name.trim().slice(0, 120),
+      slug: slugify(catalog.slug || catalog.name),
+      description: (catalog.description ?? '').trim().slice(0, 600),
+      status: catalog.status,
+      featured: Boolean(catalog.featured),
+      updatedAt: serverTimestamp(),
+    };
+
+    if (isNew) {
+      payload.createdAt = serverTimestamp();
+      await setDoc(doc(db, 'catalogs', id), payload);
+    } else {
+      await updateDoc(doc(db, 'catalogs', id), payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, `catalogs/${id}`);
+  }
+}
+
+export async function deleteCatalog(catalogId: string): Promise<void> {
+  const id = sanitizeId(catalogId);
+  try {
+    await deleteDoc(doc(db, 'catalogs', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `catalogs/${id}`);
+  }
+}
+
+// ==================== CARTS SYNC & ADMIN ====================
+export async function syncCartToFirestore(
+  user: User,
+  cartItems: CartItem[],
+  status: AdminCart['status'] = 'active'
+): Promise<void> {
+  if (!user.emailVerified) return;
+  const cartRef = doc(db, 'carts', user.uid);
+  const items: AdminCartItemSnapshot[] = cartItems.slice(0, 50).map((item) => ({
+    id: item.id,
+    name: item.name.slice(0, 120),
+    price: item.price,
+    quantity: item.quantity,
+    ...(item.selectedSize ? { selectedSize: item.selectedSize } : {}),
+    ...(item.selectedColor ? { selectedColor: item.selectedColor } : {}),
+    image: item.image,
+  }));
+  const itemCount = items.reduce((acc, item) => acc + item.quantity, 0);
+  const totalAmount = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+
+  try {
+    const existing = await getDoc(cartRef);
+    if (!existing.exists()) {
+      await setDoc(cartRef, {
+        userId: user.uid,
+        userEmail: (user.email ?? '').slice(0, 200),
+        userName: (user.displayName ?? 'Client').slice(0, 120),
+        items,
+        itemCount,
+        totalAmount,
+        status,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(cartRef, {
+        userEmail: (user.email ?? '').slice(0, 200),
+        userName: (user.displayName ?? 'Client').slice(0, 120),
+        items,
+        itemCount,
+        totalAmount,
+        status,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `carts/${user.uid}`);
+  }
+}
+
+export async function updateCartStatusByAdmin(
+  cartId: string,
+  status: AdminCart['status']
+): Promise<void> {
+  const id = sanitizeId(cartId);
+  try {
+    await updateDoc(doc(db, 'carts', id), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `carts/${id}`);
+  }
+}
+
+export async function deleteCartByAdmin(cartId: string): Promise<void> {
+  const id = sanitizeId(cartId);
+  try {
+    await deleteDoc(doc(db, 'carts', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `carts/${id}`);
+  }
+}
+
+// ==================== ORDERS CRUD ====================
+export async function createOrderInFirestore(params: {
+  orderNumber: string;
+  user: User;
+  customerName: string;
+  customerPhone: string;
+  shippingAddress: string;
+  geoZone?: string;
+  shippingFee?: number;
+  paymentMethod: string;
+  items: CartItem[];
+  totalAmount: number;
+}): Promise<string> {
+  const id = sanitizeId(`ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`);
+  const items: AdminCartItemSnapshot[] = params.items.slice(0, 50).map((item) => ({
+    id: item.id,
+    name: item.name.slice(0, 120),
+    price: item.price,
+    quantity: item.quantity,
+    ...(item.selectedSize ? { selectedSize: item.selectedSize } : {}),
+    ...(item.selectedColor ? { selectedColor: item.selectedColor } : {}),
+    image: item.image,
+  }));
+
+  try {
+    await setDoc(doc(db, 'orders', id), {
+      id,
+      orderNumber: params.orderNumber.slice(0, 64),
+      userId: params.user.uid,
+      customerName: params.customerName.trim().slice(0, 120),
+      customerEmail: (params.user.email ?? '').slice(0, 200),
+      customerPhone: params.customerPhone.trim().slice(0, 40),
+      shippingAddress: params.shippingAddress.trim().slice(0, 400),
+      ...(params.geoZone ? { geoZone: params.geoZone.trim().slice(0, 120) } : {}),
+      ...(typeof params.shippingFee === 'number'
+        ? { shippingFee: Math.max(0, Math.round(params.shippingFee)) }
+        : {}),
+      paymentMethod: params.paymentMethod.slice(0, 60),
+      paymentStatus: 'paid',
+      status: 'pending',
+      items,
+      totalAmount: Math.max(0, Number(params.totalAmount)),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `orders/${id}`);
+  }
+}
+
+export async function updateOrderByAdmin(
+  orderId: string,
+  updates: { status?: OrderStatus; paymentStatus?: PaymentStatus; notes?: string }
+): Promise<void> {
+  const id = sanitizeId(orderId);
+  try {
+    const payload: Record<string, unknown> = {
+      updatedAt: serverTimestamp(),
+    };
+    if (updates.status) payload.status = updates.status;
+    if (updates.paymentStatus) payload.paymentStatus = updates.paymentStatus;
+    if (typeof updates.notes === 'string') payload.notes = updates.notes.slice(0, 500);
+    await updateDoc(doc(db, 'orders', id), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `orders/${id}`);
+  }
+}
+
+export async function deleteOrderByAdmin(orderId: string): Promise<void> {
+  const id = sanitizeId(orderId);
+  try {
+    await deleteDoc(doc(db, 'orders', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `orders/${id}`);
+  }
+}
+
+// ==================== USERS & ADMINS ====================
+export async function updateUserByAdmin(
+  uid: string,
+  updates: Partial<Pick<UserProfile, 'role' | 'status' | 'notes' | 'displayName' | 'phone' | 'address'>>,
+  userEmail?: string
+): Promise<void> {
+  const id = sanitizeId(uid);
+  const currentUid = auth.currentUser?.uid ?? 'admin';
+  try {
+    const batch = writeBatch(db);
+    const payload: Record<string, unknown> = {
+      updatedAt: serverTimestamp(),
+    };
+    if (updates.role) payload.role = updates.role;
+    if (updates.status) payload.status = updates.status;
+    if (typeof updates.notes === 'string') payload.notes = updates.notes.slice(0, 500);
+    if (typeof updates.displayName === 'string') payload.displayName = updates.displayName.slice(0, 120);
+    if (typeof updates.phone === 'string') payload.phone = updates.phone.slice(0, 40);
+    if (typeof updates.address === 'string') payload.address = updates.address.slice(0, 300);
+
+    batch.update(doc(db, 'users', id), payload);
+
+    if (updates.role === 'admin' && userEmail) {
+      const adminRef = doc(db, 'admins', id);
+      const adminSnap = await getDoc(adminRef);
+      if (!adminSnap.exists()) {
+        batch.set(adminRef, {
+          uid: id,
+          email: userEmail.slice(0, 200),
+          addedBy: currentUid.slice(0, 128),
+          createdAt: serverTimestamp(),
+        });
+      }
+    } else if (updates.role === 'customer') {
+      batch.delete(doc(db, 'admins', id));
+    }
+
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `users/${id}`);
+  }
+}
+
+export async function createOrderManuallyByAdmin(params: {
+  customerName: string;
+  customerEmail?: string;
+  customerPhone: string;
+  shippingAddress: string;
+  paymentMethod: string;
+  paymentStatus: PaymentStatus;
+  status: OrderStatus;
+  items: AdminCartItemSnapshot[];
+  notes?: string;
+}): Promise<void> {
+  const currentUid = auth.currentUser?.uid ?? 'admin';
+  const id = sanitizeId(`ord-${Date.now()}`);
+  const orderNumber = `AN-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+  const totalAmount = params.items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+
+  try {
+    await setDoc(doc(db, 'orders', id), {
+      id,
+      orderNumber,
+      userId: currentUid,
+      customerName: params.customerName.trim().slice(0, 120),
+      ...(params.customerEmail ? { customerEmail: params.customerEmail.trim().slice(0, 200) } : {}),
+      customerPhone: params.customerPhone.trim().slice(0, 40),
+      shippingAddress: params.shippingAddress.trim().slice(0, 400),
+      paymentMethod: params.paymentMethod.slice(0, 60),
+      paymentStatus: params.paymentStatus,
+      status: params.status,
+      items: params.items.slice(0, 50),
+      totalAmount,
+      ...(params.notes ? { notes: params.notes.slice(0, 500) } : {}),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `orders/${id}`);
+  }
+}
+
+// ==================== STORE SETTINGS & SEO/GEO ====================
+export async function saveStoreSettings(
+  settings: Omit<StoreSettings, 'updatedAt'>
+): Promise<void> {
+  try {
+    await setDoc(
+      doc(db, 'storeSettings', 'default'),
+      {
+        name: settings.name.trim().slice(0, 120),
+        tagline: (settings.tagline ?? '').trim().slice(0, 160),
+        phone: settings.phone.trim().slice(0, 40),
+        email: settings.email.trim().slice(0, 200),
+        hours: (settings.hours ?? '').trim().slice(0, 120),
+        location: (settings.location ?? '').trim().slice(0, 160),
+        freeShippingThreshold: Math.max(0, Number(settings.freeShippingThreshold ?? 0)),
+        estimatedMarginPercent: Math.min(
+          100,
+          Math.max(0, Number(settings.estimatedMarginPercent ?? 38))
+        ),
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'storeSettings/default');
+  }
+}
+
+export async function saveSeoGeoConfig(
+  config: Omit<SeoGeoConfig, 'updatedAt'>
+): Promise<void> {
+  const id = sanitizeId(config.id || 'default');
+  try {
+    await setDoc(doc(db, 'seoGeoConfig', id), {
+      id,
+      siteTitle: config.siteTitle.trim().slice(0, 120),
+      metaDescription: config.metaDescription.trim().slice(0, 320),
+      keywords: (config.keywords ?? '').trim().slice(0, 400),
+      canonicalUrl: (config.canonicalUrl ?? '').trim().slice(0, 300),
+      ogImage: (config.ogImage ?? '').trim().slice(0, 1000),
+      geoBrandSummary: (config.geoBrandSummary ?? '').trim().slice(0, 1000),
+      geoFaq: (config.geoFaq ?? []).slice(0, 10).map((f) => ({
+        question: f.question.trim().slice(0, 220),
+        answer: f.answer.trim().slice(0, 600),
+      })),
+      geoZones: (config.geoZones ?? []).slice(0, 15).map((z) => ({
+        id: sanitizeId(z.id || `zone-${Date.now()}`),
+        name: z.name.trim().slice(0, 120),
+        region: z.region.trim().slice(0, 120),
+        shippingFee: Math.max(0, Math.round(Number(z.shippingFee) || 0)),
+        deliveryDelay: z.deliveryDelay.trim().slice(0, 80),
+        active: Boolean(z.active),
+      })),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `seoGeoConfig/${id}`);
+  }
+}
+
+export function mapOrderDoc(id: string, data: Record<string, unknown>): AdminOrder {
+  return {
+    id,
+    orderNumber: String(data.orderNumber ?? id),
+    userId: String(data.userId ?? ''),
+    customerName: String(data.customerName ?? ''),
+    customerEmail: data.customerEmail ? String(data.customerEmail) : undefined,
+    customerPhone: String(data.customerPhone ?? ''),
+    shippingAddress: String(data.shippingAddress ?? ''),
+    geoZone: data.geoZone ? String(data.geoZone) : undefined,
+    shippingFee: typeof data.shippingFee === 'number' ? data.shippingFee : undefined,
+    paymentMethod: String(data.paymentMethod ?? ''),
+    paymentStatus: (data.paymentStatus as PaymentStatus) ?? 'pending',
+    status: (data.status as OrderStatus) ?? 'pending',
+    items: Array.isArray(data.items) ? (data.items as AdminCartItemSnapshot[]) : [],
+    totalAmount: Number(data.totalAmount ?? 0),
+    notes: data.notes ? String(data.notes) : undefined,
+    createdAt: timestampToIso(data.createdAt),
+    updatedAt: timestampToIso(data.updatedAt),
+  };
+}
