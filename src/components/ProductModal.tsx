@@ -45,16 +45,16 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-charcoal/60 backdrop-blur-md z-[200]"
+            className="fixed inset-0 bg-charcoal/60 dark:bg-black/75 backdrop-blur-md z-[200]"
           />
           <motion.div
             key="product-modal-panel"
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            className="fixed inset-0 m-auto w-[95vw] max-w-4xl h-fit max-h-[90vh] bg-off-white shadow-2xl z-[201] overflow-hidden flex flex-col md:flex-row"
+            className="fixed inset-0 m-auto w-[95vw] max-w-4xl h-fit max-h-[90vh] bg-off-white dark:bg-[#161616] text-charcoal dark:text-off-white border border-transparent dark:border-white/10 shadow-2xl z-[201] overflow-hidden flex flex-col md:flex-row"
           >
-            <div className="md:w-1/2 h-64 md:h-auto bg-white overflow-hidden relative">
+            <div className="md:w-1/2 h-64 md:h-auto bg-white dark:bg-[#1E1E1E] overflow-hidden relative">
               <img
                 src={product.image}
                 alt={product.name}
@@ -64,7 +64,7 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
               <button
                 onClick={onClose}
                 aria-label="Fermer"
-                className="absolute top-4 left-4 md:hidden p-2 bg-white rounded-full"
+                className="absolute top-4 left-4 md:hidden p-2 bg-white dark:bg-[#1E1E1E] text-charcoal dark:text-off-white rounded-full"
               >
                 <X size={18} />
               </button>
@@ -74,7 +74,7 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
               <button
                 onClick={onClose}
                 aria-label="Fermer"
-                className="absolute top-8 right-8 hidden md:block p-2 hover:bg-charcoal/5 rounded-full transition-colors"
+                className="absolute top-8 right-8 hidden md:block p-2 hover:bg-charcoal/5 dark:hover:bg-white/10 rounded-full transition-colors"
                 id="close-modal"
               >
                 <X size={20} />
@@ -91,7 +91,7 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
                         key={i}
                         size={12}
                         fill={i < rating ? 'currentColor' : 'none'}
-                        className={i < rating ? 'text-gold' : 'text-charcoal/20'}
+                        className={i < rating ? 'text-gold' : 'text-charcoal/20 dark:text-white/20'}
                       />
                     ))}
                   </div>
@@ -102,13 +102,13 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
                 <div className="flex items-baseline gap-3 mb-6">
                   <span className="text-2xl font-bold">{formatPrice(product.price)}</span>
                   {product.originalPrice && (
-                    <span className="text-sm text-charcoal/40 line-through">
+                    <span className="text-sm text-charcoal/40 dark:text-off-white/45 line-through">
                       {formatPrice(product.originalPrice)}
                     </span>
                   )}
                 </div>
 
-                <p className="text-charcoal/70 leading-relaxed mb-8 font-light italic">
+                <p className="text-charcoal/70 dark:text-off-white/75 leading-relaxed mb-8 font-light italic">
                   "{product.description}"
                 </p>
 
@@ -120,7 +120,7 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
                       <button
                         type="button"
                         onClick={() => setShowSizeGuide((prev) => !prev)}
-                        className="text-[10px] uppercase underline opacity-60 hover:text-gold hover:opacity-100 transition-colors"
+                        className="text-[10px] uppercase underline opacity-60 dark:opacity-75 hover:text-gold hover:opacity-100 transition-colors"
                       >
                         {showSizeGuide ? 'Masquer le guide' : 'Guide des tailles'}
                       </button>
@@ -132,8 +132,8 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
                           onClick={() => setSelectedSize(size)}
                           className={`w-12 h-12 flex items-center justify-center border text-xs font-bold transition-all ${
                             selectedSize === size
-                              ? 'border-charcoal bg-charcoal text-white'
-                              : 'border-charcoal/10 hover:border-charcoal/40'
+                              ? 'border-charcoal bg-charcoal text-white dark:border-gold dark:bg-gold dark:text-charcoal'
+                              : 'border-charcoal/10 dark:border-white/15 hover:border-charcoal/40 dark:hover:border-gold'
                           }`}
                         >
                           {size}
@@ -141,8 +141,8 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
                       ))}
                     </div>
                     {showSizeGuide && (
-                      <div className="mt-4 p-4 bg-white border border-charcoal/10 text-xs text-charcoal/70 space-y-1">
-                        <p className="font-bold uppercase tracking-wider text-[10px] text-charcoal">
+                      <div className="mt-4 p-4 bg-white dark:bg-[#1E1E1E] border border-charcoal/10 dark:border-white/10 text-xs text-charcoal/70 dark:text-off-white/75 space-y-1">
+                        <p className="font-bold uppercase tracking-wider text-[10px] text-charcoal dark:text-off-white">
                           Correspondances standards (FR / EU)
                         </p>
                         <p>Vêtements : XS (34-36) · S (36-38) · M (38-40) · L (42-44) · XL (46)</p>
@@ -165,13 +165,13 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
                           onClick={() => setSelectedColor(color.name)}
                           className={`w-8 h-8 rounded-full flex items-center justify-center border transition-all ${
                             selectedColor === color.name
-                              ? 'border-charcoal scale-110'
+                              ? 'border-charcoal dark:border-gold scale-110'
                               : 'border-transparent'
                           }`}
                           title={color.name}
                         >
                           <div
-                            className="w-6 h-6 rounded-full border border-charcoal/10"
+                            className="w-6 h-6 rounded-full border border-charcoal/10 dark:border-white/20"
                             style={{ backgroundColor: color.hex }}
                           />
                         </button>
@@ -184,7 +184,9 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
               <button
                 onClick={handleAdd}
                 className={`w-full py-5 font-bold tracking-[0.2em] uppercase transition-all duration-500 flex items-center justify-center gap-3 active:scale-95 ${
-                  added ? 'bg-green-600 text-white' : 'bg-charcoal text-white hover:bg-gold'
+                  added
+                    ? 'bg-green-600 text-white'
+                    : 'bg-charcoal text-white dark:bg-off-white dark:text-charcoal hover:bg-gold hover:text-white dark:hover:bg-gold dark:hover:text-charcoal'
                 }`}
               >
                 {added ? (
@@ -200,7 +202,7 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
                 )}
               </button>
 
-              <div className="mt-6 flex flex-col gap-2 items-center text-[9px] uppercase tracking-widest opacity-50">
+              <div className="mt-6 flex flex-col gap-2 items-center text-[9px] uppercase tracking-widest opacity-50 dark:opacity-65">
                 <p>Livraison gratuite partout au Sénégal & Dakar</p>
                 <p>Retours gratuits sous 30 jours · Satisfait ou remboursé</p>
               </div>

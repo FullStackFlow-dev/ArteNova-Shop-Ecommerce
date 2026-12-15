@@ -162,20 +162,20 @@ const CheckoutModal = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-charcoal/80 backdrop-blur-md z-[300] flex items-center justify-center p-4"
+          className="fixed inset-0 bg-charcoal/80 dark:bg-black/80 backdrop-blur-md z-[300] flex items-center justify-center p-4"
         >
           <motion.div
             key="checkout-panel"
             initial={{ scale: 0.9, opacity: 0, y: 20 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
-            className="bg-off-white w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+            className="bg-off-white dark:bg-[#161616] text-charcoal dark:text-off-white border border-transparent dark:border-white/10 w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
           >
-          <div className="p-6 border-b border-charcoal/10 flex justify-between items-center bg-white">
+          <div className="p-6 border-b border-charcoal/10 dark:border-white/10 flex justify-between items-center bg-white dark:bg-[#1C1C1C]">
             <h2 className="font-serif text-2xl uppercase tracking-tighter">Paiement Sécurisé</h2>
             <button
               onClick={onClose}
               aria-label="Fermer"
-              className="p-2 hover:bg-charcoal/5 rounded-full"
+              className="p-2 hover:bg-charcoal/5 dark:hover:bg-white/10 rounded-full"
             >
               <X size={20} />
             </button>
@@ -186,38 +186,38 @@ const CheckoutModal = ({
               <div className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-bold uppercase tracking-widest opacity-60">
+                    <label className="text-[10px] font-bold uppercase tracking-widest opacity-60 dark:opacity-75">
                       Prénom & Nom
                     </label>
                     <input
                       type="text"
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      className="w-full bg-white border border-charcoal/10 p-3 text-sm focus:outline-none focus:border-gold"
+                      className="w-full bg-white dark:bg-[#1E1E1E] border border-charcoal/10 dark:border-white/15 text-charcoal dark:text-off-white p-3 text-sm focus:outline-none focus:border-gold"
                       placeholder="Aminata Diallo"
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[10px] font-bold uppercase tracking-widest opacity-60">
+                    <label className="text-[10px] font-bold uppercase tracking-widest opacity-60 dark:opacity-75">
                       Téléphone (Sénégal)
                     </label>
                     <input
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      className="w-full bg-white border border-charcoal/10 p-3 text-sm focus:outline-none focus:border-gold"
+                      className="w-full bg-white dark:bg-[#1E1E1E] border border-charcoal/10 dark:border-white/15 text-charcoal dark:text-off-white p-3 text-sm focus:outline-none focus:border-gold"
                       placeholder="+221 77 000 00 00"
                     />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-bold uppercase tracking-widest opacity-60">
+                  <label className="text-[10px] font-bold uppercase tracking-widest opacity-60 dark:opacity-75">
                     Zone Géographique de Livraison (GEO)
                   </label>
                   <select
                     value={selectedZone?.id ?? ''}
                     onChange={(e) => setSelectedZoneId(e.target.value)}
-                    className="w-full bg-white border border-charcoal/10 p-3 text-sm focus:outline-none focus:border-gold"
+                    className="w-full bg-white dark:bg-[#1E1E1E] border border-charcoal/10 dark:border-white/15 text-charcoal dark:text-off-white p-3 text-sm focus:outline-none focus:border-gold"
                   >
                     {activeZones.map((zone, idx) => (
                       <option key={`${zone.id}-${idx}`} value={zone.id}>
@@ -228,21 +228,21 @@ const CheckoutModal = ({
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[10px] font-bold uppercase tracking-widest opacity-60">
+                  <label className="text-[10px] font-bold uppercase tracking-widest opacity-60 dark:opacity-75">
                     Adresse de Livraison (Dakar / Région)
                   </label>
                   <textarea
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    className="w-full bg-white border border-charcoal/10 p-3 text-sm focus:outline-none focus:border-gold"
+                    className="w-full bg-white dark:bg-[#1E1E1E] border border-charcoal/10 dark:border-white/15 text-charcoal dark:text-off-white p-3 text-sm focus:outline-none focus:border-gold"
                     rows={3}
                     placeholder="Quartier, Rue, Porte..."
                   />
                 </div>
-                {error && <p className="text-xs text-red-600 font-medium">{error}</p>}
+                {error && <p className="text-xs text-red-600 dark:text-red-400 font-medium">{error}</p>}
                 <button
                   onClick={handleContinueToPayment}
-                  className="w-full bg-charcoal text-white py-4 font-bold tracking-widest uppercase hover:bg-gold transition-all"
+                  className="w-full bg-charcoal text-white dark:bg-gold dark:text-charcoal py-4 font-bold tracking-widest uppercase hover:bg-gold dark:hover:bg-off-white transition-all"
                 >
                   Continuer vers le paiement
                 </button>
@@ -253,7 +253,7 @@ const CheckoutModal = ({
               <div className="space-y-8">
                 <button
                   onClick={() => setStep('info')}
-                  className="text-[10px] font-bold uppercase tracking-widest text-charcoal/50 hover:text-charcoal flex items-center gap-2"
+                  className="text-[10px] font-bold uppercase tracking-widest text-charcoal/50 dark:text-off-white/60 hover:text-charcoal dark:hover:text-off-white flex items-center gap-2"
                 >
                   <ArrowLeft size={14} />
                   Modifier mes informations
@@ -271,8 +271,8 @@ const CheckoutModal = ({
                         onClick={() => setPaymentMethod(m.id)}
                         className={`p-4 border-2 transition-all flex items-center gap-3 rounded-sm ${
                           paymentMethod === m.id
-                            ? 'border-gold bg-gold/5'
-                            : 'border-charcoal/5 hover:border-charcoal/20 bg-white'
+                            ? 'border-gold bg-gold/5 dark:bg-gold/15'
+                            : 'border-charcoal/5 dark:border-white/10 hover:border-charcoal/20 dark:hover:border-white/25 bg-white dark:bg-[#1E1E1E]'
                         }`}
                       >
                         <div className={`w-8 h-8 rounded-full ${m.color} flex-shrink-0`} />
@@ -296,8 +296,8 @@ const CheckoutModal = ({
                         onClick={() => setPaymentMethod(m.id)}
                         className={`p-3 border-2 text-[10px] font-bold uppercase tracking-tighter transition-all rounded-sm ${
                           paymentMethod === m.id
-                            ? 'border-gold bg-gold/5'
-                            : 'border-charcoal/5 hover:border-charcoal/20 bg-white'
+                            ? 'border-gold bg-gold/5 dark:bg-gold/15'
+                            : 'border-charcoal/5 dark:border-white/10 hover:border-charcoal/20 dark:hover:border-white/25 bg-white dark:bg-[#1E1E1E]'
                         }`}
                       >
                         {m.name}
@@ -307,7 +307,7 @@ const CheckoutModal = ({
                 </div>
 
                 {!user && (
-                  <div className="p-3 bg-white border border-charcoal/10 text-xs text-charcoal/70 flex items-center gap-2">
+                  <div className="p-3 bg-white dark:bg-[#1E1E1E] border border-charcoal/10 dark:border-white/10 text-xs text-charcoal/70 dark:text-off-white/75 flex items-center gap-2">
                     <LogIn size={15} className="text-gold shrink-0" />
                     <span>
                       Une connexion Google rapide vous sera proposée pour enregistrer et suivre
@@ -316,10 +316,10 @@ const CheckoutModal = ({
                   </div>
                 )}
 
-                {error && <p className="text-xs text-red-600 font-medium">{error}</p>}
+                {error && <p className="text-xs text-red-600 dark:text-red-400 font-medium">{error}</p>}
 
-                <div className="pt-6 border-t border-charcoal/10 space-y-4">
-                  <div className="space-y-1.5 text-xs text-charcoal/70">
+                <div className="pt-6 border-t border-charcoal/10 dark:border-white/10 space-y-4">
+                  <div className="space-y-1.5 text-xs text-charcoal/70 dark:text-off-white/75">
                     <div className="flex justify-between">
                       <span>Sous-total articles</span>
                       <span className="tabular-nums font-medium">{formatPrice(total)}</span>
@@ -332,13 +332,15 @@ const CheckoutModal = ({
                     </div>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="font-serif italic text-charcoal/60">Total à payer</span>
+                    <span className="font-serif italic text-charcoal/60 dark:text-off-white/65">
+                      Total à payer
+                    </span>
                     <span className="text-3xl font-bold tabular-nums">{formatPrice(finalTotal)}</span>
                   </div>
                   <button
                     disabled={!paymentMethod || submitting}
                     onClick={handleConfirmPayment}
-                    className="w-full bg-charcoal text-white py-5 font-bold tracking-[0.3em] uppercase hover:bg-gold transition-all disabled:opacity-20 disabled:cursor-not-allowed flex items-center justify-center gap-3"
+                    className="w-full bg-charcoal text-white dark:bg-gold dark:text-charcoal py-5 font-bold tracking-[0.3em] uppercase hover:bg-gold dark:hover:bg-off-white transition-all disabled:opacity-20 disabled:cursor-not-allowed flex items-center justify-center gap-3"
                   >
                     {submitting ? 'Validation en cours...' : 'Confirmer le paiement'}
                     <ShieldCheck size={20} />
@@ -353,7 +355,7 @@ const CheckoutModal = ({
                 animate={{ opacity: 1, scale: 1 }}
                 className="text-center py-10"
               >
-                <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-8">
+                <div className="w-20 h-20 bg-green-100 dark:bg-emerald-950/60 text-green-600 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-8">
                   <CheckCircle2 size={40} />
                 </div>
                 <span className="text-[10px] tracking-[0.3em] uppercase text-gold font-bold block mb-2">
@@ -362,13 +364,13 @@ const CheckoutModal = ({
                 <h2 className="font-serif text-4xl mb-4 tracking-tight">
                   Merci pour votre commande !
                 </h2>
-                <p className="text-charcoal/60 font-light mb-10 max-w-sm mx-auto">
+                <p className="text-charcoal/60 dark:text-off-white/70 font-light mb-10 max-w-sm mx-auto">
                   Votre commande a été enregistrée pour {customerName}. Vous recevrez un SMS de
                   confirmation au {phone}.
                 </p>
                 <button
                   onClick={onClose}
-                  className="bg-charcoal text-white px-10 py-4 text-xs font-bold tracking-widest uppercase hover:bg-gold transition-all flex items-center gap-3 mx-auto"
+                  className="bg-charcoal text-white dark:bg-gold dark:text-charcoal px-10 py-4 text-xs font-bold tracking-widest uppercase hover:bg-gold dark:hover:bg-off-white transition-all flex items-center gap-3 mx-auto"
                 >
                   Continuer mes achats
                   <ArrowRight size={16} />

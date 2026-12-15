@@ -66,35 +66,35 @@ const InfoModal = ({ type, onClose, onNotify }: InfoModalProps) => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-charcoal/70 backdrop-blur-sm z-[260]"
+            className="fixed inset-0 bg-charcoal/70 dark:bg-black/80 backdrop-blur-sm z-[260]"
           />
           <motion.div
             key="info-modal-content"
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="fixed inset-0 m-auto w-[95vw] max-w-xl h-fit max-h-[85vh] bg-off-white z-[261] shadow-2xl overflow-y-auto"
+            className="fixed inset-0 m-auto w-[95vw] max-w-xl h-fit max-h-[85vh] bg-off-white dark:bg-[#161616] text-charcoal dark:text-off-white border border-transparent dark:border-white/10 z-[261] shadow-2xl overflow-y-auto"
           >
-        <div className="p-6 bg-white border-b border-charcoal/10 flex justify-between items-center sticky top-0">
+        <div className="p-6 bg-white dark:bg-[#1C1C1C] border-b border-charcoal/10 dark:border-white/10 flex justify-between items-center sticky top-0">
           <h3 className="font-serif text-2xl">{titles[type]}</h3>
           <button
             onClick={onClose}
             aria-label="Fermer"
-            className="p-2 hover:bg-charcoal/5 rounded-full transition-colors"
+            className="p-2 hover:bg-charcoal/5 dark:hover:bg-white/10 rounded-full transition-colors"
           >
             <X size={18} />
           </button>
         </div>
 
-        <div className="p-8 text-sm text-charcoal/75 font-light leading-relaxed space-y-4">
+        <div className="p-8 text-sm text-charcoal/75 dark:text-off-white/80 font-light leading-relaxed space-y-4">
           {type === 'shipping' && (
             <>
               <p>
-                <strong className="text-charcoal font-semibold">Livraison gratuite</strong> partout à
+                <strong className="text-charcoal dark:text-off-white font-semibold">Livraison gratuite</strong> partout à
                 Dakar (24h) et dans toutes les régions du Sénégal (48h à 72h).
               </p>
               <p>
-                <strong className="text-charcoal font-semibold">Retours sous 30 jours :</strong>{' '}
+                <strong className="text-charcoal dark:text-off-white font-semibold">Retours sous 30 jours :</strong>{' '}
                 Chaque article non porté dans son emballage d’origine peut être échangé ou remboursé
                 intégralement sous 30 jours.
               </p>
@@ -104,11 +104,11 @@ const InfoModal = ({ type, onClose, onNotify }: InfoModalProps) => {
           {type === 'sizes' && (
             <div className="space-y-3">
               <p>
-                <strong className="text-charcoal font-semibold">Vêtements :</strong> XS (34-36) · S
+                <strong className="text-charcoal dark:text-off-white font-semibold">Vêtements :</strong> XS (34-36) · S
                 (36-38) · M (38-40) · L (42-44) · XL (46).
               </p>
               <p>
-                <strong className="text-charcoal font-semibold">Chaussures :</strong> Pointures
+                <strong className="text-charcoal dark:text-off-white font-semibold">Chaussures :</strong> Pointures
                 européennes du 36 au 45. En cas de doute entre deux pointures, choisissez la plus
                 grande.
               </p>
@@ -117,7 +117,7 @@ const InfoModal = ({ type, onClose, onNotify }: InfoModalProps) => {
 
           {type === 'contact' && (
             <div className="space-y-6">
-              <div className="bg-white p-4 border border-charcoal/10 space-y-2 text-xs">
+              <div className="bg-white dark:bg-[#1E1E1E] p-4 border border-charcoal/10 dark:border-white/10 space-y-2 text-xs">
                 <div className="flex items-center gap-2">
                   <Phone size={14} className="text-gold" />
                   <span>{STORE_INFO.phone}</span>
@@ -137,18 +137,18 @@ const InfoModal = ({ type, onClose, onNotify }: InfoModalProps) => {
                   value={contactEmail}
                   onChange={(e) => setContactEmail(e.target.value)}
                   placeholder="Votre adresse email"
-                  className="w-full bg-white border border-charcoal/10 p-3 text-sm focus:outline-none focus:border-gold"
+                  className="w-full bg-white dark:bg-[#1E1E1E] border border-charcoal/10 dark:border-white/15 text-charcoal dark:text-off-white p-3 text-sm focus:outline-none focus:border-gold"
                 />
                 <textarea
                   value={contactMessage}
                   onChange={(e) => setContactMessage(e.target.value)}
                   rows={4}
                   placeholder="Comment pouvons-nous vous aider ?"
-                  className="w-full bg-white border border-charcoal/10 p-3 text-sm focus:outline-none focus:border-gold"
+                  className="w-full bg-white dark:bg-[#1E1E1E] border border-charcoal/10 dark:border-white/15 text-charcoal dark:text-off-white p-3 text-sm focus:outline-none focus:border-gold"
                 />
                 <button
                   type="submit"
-                  className="w-full bg-charcoal text-white py-3.5 text-xs font-bold tracking-[0.2em] uppercase hover:bg-gold transition-colors flex items-center justify-center gap-2"
+                  className="w-full bg-charcoal text-white dark:bg-gold dark:text-charcoal py-3.5 text-xs font-bold tracking-[0.2em] uppercase hover:bg-gold dark:hover:bg-off-white transition-colors flex items-center justify-center gap-2"
                 >
                   <Send size={14} />
                   Envoyer le message
@@ -160,19 +160,19 @@ const InfoModal = ({ type, onClose, onNotify }: InfoModalProps) => {
           {type === 'faq' && (
             <div className="space-y-4">
               <div>
-                <h4 className="font-semibold text-charcoal mb-1">
+                <h4 className="font-semibold text-charcoal dark:text-off-white mb-1">
                   Quels moyens de paiement acceptez-vous ?
                 </h4>
                 <p>Wave, Orange Money, Wizall, Djamo, Visa, Mastercard, Ecobank Pay et Coris Bank.</p>
               </div>
               <div>
-                <h4 className="font-semibold text-charcoal mb-1">
+                <h4 className="font-semibold text-charcoal dark:text-off-white mb-1">
                   Livrez-vous hors de Dakar ?
                 </h4>
                 <p>Oui, nous livrons dans toutes les régions du Sénégal (Saint-Louis, Thiès, Ziguinchor, Touba, Mbour...).</p>
               </div>
               <div>
-                <h4 className="font-semibold text-charcoal mb-1">
+                <h4 className="font-semibold text-charcoal dark:text-off-white mb-1">
                   Comment fonctionne la garantie ?
                 </h4>
                 <p>Tous nos articles bénéficient de la garantie Satisfait ou Remboursé sous 30 jours.</p>
@@ -185,7 +185,7 @@ const InfoModal = ({ type, onClose, onNotify }: InfoModalProps) => {
               <div className="flex items-start gap-2">
                 <MapPin size={16} className="text-gold mt-0.5 flex-shrink-0" />
                 <p>
-                  <strong className="text-charcoal font-semibold">Showroom ArtéNova :</strong>{' '}
+                  <strong className="text-charcoal dark:text-off-white font-semibold">Showroom ArtéNova :</strong>{' '}
                   Plateau / Almadies, Dakar, Sénégal.
                 </p>
               </div>
@@ -203,17 +203,17 @@ const InfoModal = ({ type, onClose, onNotify }: InfoModalProps) => {
                   value={orderNumber}
                   onChange={(e) => setOrderNumber(e.target.value)}
                   placeholder="AN-2026-XXXX"
-                  className="flex-grow bg-white border border-charcoal/10 p-3 text-sm focus:outline-none focus:border-gold"
+                  className="flex-grow bg-white dark:bg-[#1E1E1E] border border-charcoal/10 dark:border-white/15 text-charcoal dark:text-off-white p-3 text-sm focus:outline-none focus:border-gold"
                 />
                 <button
                   type="submit"
-                  className="bg-charcoal text-white px-6 text-xs font-bold uppercase tracking-widest hover:bg-gold transition-colors"
+                  className="bg-charcoal text-white dark:bg-gold dark:text-charcoal px-6 text-xs font-bold uppercase tracking-widest hover:bg-gold dark:hover:bg-off-white transition-colors"
                 >
                   Vérifier
                 </button>
               </div>
               {trackingStatus && (
-                <div className="p-4 bg-white border border-gold/40 text-charcoal text-xs">
+                <div className="p-4 bg-white dark:bg-[#1E1E1E] border border-gold/40 text-charcoal dark:text-off-white text-xs">
                   {trackingStatus}
                 </div>
               )}
@@ -223,7 +223,7 @@ const InfoModal = ({ type, onClose, onNotify }: InfoModalProps) => {
           {type === 'legal' && (
             <div className="space-y-3">
               <p>
-                <strong className="text-charcoal font-semibold">Éditeur :</strong> ArtéNova Shop —
+                <strong className="text-charcoal dark:text-off-white font-semibold">Éditeur :</strong> ArtéNova Shop —
                 Dakar, Sénégal.
               </p>
               <p>Contact : {STORE_INFO.email} · {STORE_INFO.phone}</p>

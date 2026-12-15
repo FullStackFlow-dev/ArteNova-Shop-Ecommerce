@@ -143,14 +143,14 @@ const AdminProductModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[320] flex items-center justify-center bg-neutral-950/60 backdrop-blur-xs p-4">
-      <div className="bg-white border border-neutral-200 w-full max-w-3xl max-h-[92vh] overflow-hidden flex flex-col shadow-xl">
-        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between bg-neutral-50">
+    <div className="fixed inset-0 z-[320] flex items-center justify-center bg-neutral-950/70 backdrop-blur-xs p-4">
+      <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 w-full max-w-3xl max-h-[92vh] overflow-hidden flex flex-col shadow-xl text-neutral-900 dark:text-neutral-100">
+        <div className="px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between bg-neutral-50 dark:bg-neutral-900/80">
           <div>
-            <h2 className="text-base font-semibold text-neutral-900">
+            <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
               {isNew ? 'Ajouter un produit' : `Modifier : ${product.name}`}
             </h2>
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
               Fiche produit complète synchronisée avec la boutique ArtéNova
             </p>
           </div>
@@ -158,7 +158,7 @@ const AdminProductModal = ({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="p-2 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-200/60 rounded-md transition-colors"
+            className="p-2 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-200/60 dark:hover:bg-neutral-800 rounded-md transition-colors"
           >
             <X size={18} />
           </button>
@@ -169,7 +169,7 @@ const AdminProductModal = ({
             {/* Main Column */}
             <div className="md:col-span-2 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+                <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Titre du produit *
                 </label>
                 <input
@@ -177,12 +177,12 @@ const AdminProductModal = ({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Ex : Veste Dakar en Lin"
-                  className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900"
+                  className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+                <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Description *
                 </label>
                 <textarea
@@ -190,13 +190,13 @@ const AdminProductModal = ({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Matières, coupe, savoir-faire..."
-                  className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900"
+                  className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                 />
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+                  <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
                     Prix (FCFA) *
                   </label>
                   <input
@@ -204,11 +204,11 @@ const AdminProductModal = ({
                     min={0}
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
-                    className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-neutral-900"
+                    className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+                  <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
                     Prix barré (FCFA)
                   </label>
                   <input
@@ -217,11 +217,11 @@ const AdminProductModal = ({
                     value={originalPrice}
                     onChange={(e) => setOriginalPrice(e.target.value)}
                     placeholder="Optionnel"
-                    className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-neutral-900"
+                    className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+                  <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
                     Quantité en stock *
                   </label>
                   <input
@@ -229,14 +229,14 @@ const AdminProductModal = ({
                     min={0}
                     value={stock}
                     onChange={(e) => setStock(e.target.value)}
-                    className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-neutral-900"
+                    className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+                  <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
                     Tailles / Pointures (séparées par virgule)
                   </label>
                   <input
@@ -244,11 +244,11 @@ const AdminProductModal = ({
                     value={sizesInput}
                     onChange={(e) => setSizesInput(e.target.value)}
                     placeholder="S, M, L ou 39, 40, 41"
-                    className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900"
+                    className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+                  <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
                     Couleurs (Nom:#Hex)
                   </label>
                   <input
@@ -256,7 +256,7 @@ const AdminProductModal = ({
                     value={colorsInput}
                     onChange={(e) => setColorsInput(e.target.value)}
                     placeholder="Noir:#1A1A1A, Or:#D4AF37"
-                    className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900"
+                    className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                   />
                 </div>
               </div>
@@ -265,13 +265,13 @@ const AdminProductModal = ({
             {/* Sidebar Column */}
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+                <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Statut de publication
                 </label>
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as ProductStatus)}
-                  className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:border-neutral-900"
+                  className="w-full border border-neutral-300 dark:border-neutral-700 rounded-md px-3 py-2 text-sm bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                 >
                   <option value="active">Actif (visible en boutique)</option>
                   <option value="draft">Brouillon (masqué)</option>
@@ -280,7 +280,7 @@ const AdminProductModal = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+                <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Catégorie
                 </label>
                 <select
@@ -292,7 +292,7 @@ const AdminProductModal = ({
                       setImage(DEFAULT_IMAGES[nextCat]);
                     }
                   }}
-                  className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:border-neutral-900"
+                  className="w-full border border-neutral-300 dark:border-neutral-700 rounded-md px-3 py-2 text-sm bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                 >
                   <option value="Vêtements">Vêtements</option>
                   <option value="Chaussures">Chaussures</option>
@@ -301,13 +301,13 @@ const AdminProductModal = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+                <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Catalogue / Collection
                 </label>
                 <select
                   value={catalogId}
                   onChange={(e) => setCatalogId(e.target.value)}
-                  className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:border-neutral-900"
+                  className="w-full border border-neutral-300 dark:border-neutral-700 rounded-md px-3 py-2 text-sm bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                 >
                   <option value="">Aucun catalogue</option>
                   {catalogs.map((c) => (
@@ -320,16 +320,18 @@ const AdminProductModal = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-neutral-700 mb-1.5">SKU</label>
+                  <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
+                    SKU
+                  </label>
                   <input
                     type="text"
                     value={sku}
                     onChange={(e) => setSku(e.target.value)}
-                    className="w-full border border-neutral-300 rounded-md px-3 py-2 text-xs font-mono focus:outline-none focus:border-neutral-900"
+                    className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-xs font-mono focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+                  <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
                     Note (1-5)
                   </label>
                   <input
@@ -338,7 +340,7 @@ const AdminProductModal = ({
                     max={5}
                     value={rating}
                     onChange={(e) => setRating(e.target.value)}
-                    className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-neutral-900"
+                    className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                   />
                 </div>
               </div>
@@ -348,24 +350,24 @@ const AdminProductModal = ({
                   type="checkbox"
                   checked={isDeal}
                   onChange={(e) => setIsDeal(e.target.checked)}
-                  className="w-4 h-4 accent-neutral-900"
+                  className="w-4 h-4 accent-neutral-900 dark:accent-[#D4AF37]"
                 />
-                <span className="text-xs font-medium text-neutral-700">
+                <span className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
                   Afficher dans « Offres de la semaine »
                 </span>
               </label>
 
               <div>
-                <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+                <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
                   URL de l’image *
                 </label>
                 <input
                   type="url"
                   value={image}
                   onChange={(e) => setImage(e.target.value)}
-                  className="w-full border border-neutral-300 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-neutral-900 mb-2"
+                  className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37] mb-2"
                 />
-                <div className="aspect-[4/3] bg-neutral-100 border border-neutral-200 rounded-md overflow-hidden flex items-center justify-center">
+                <div className="aspect-[4/3] bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md overflow-hidden flex items-center justify-center">
                   {image ? (
                     <img
                       src={image}
@@ -382,23 +384,23 @@ const AdminProductModal = ({
           </div>
 
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-md">
+            <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs rounded-md">
               {error}
             </div>
           )}
 
-          <div className="pt-4 border-t border-neutral-200 flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-medium text-neutral-700 border border-neutral-300 rounded-md hover:bg-neutral-50 transition-colors"
+              className="px-4 py-2 text-xs font-medium text-neutral-700 dark:text-neutral-200 border border-neutral-300 dark:border-neutral-700 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors"
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 text-xs font-medium text-white bg-neutral-900 rounded-md hover:bg-neutral-800 transition-colors inline-flex items-center gap-2 disabled:opacity-50"
+              className="px-5 py-2 text-xs font-medium text-white dark:text-neutral-950 bg-neutral-900 dark:bg-[#D4AF37] rounded-md hover:bg-neutral-800 dark:hover:bg-[#c49f2c] transition-colors inline-flex items-center gap-2 disabled:opacity-50"
             >
               <Save size={14} />
               {saving ? 'Enregistrement...' : isNew ? 'Créer le produit' : 'Enregistrer'}

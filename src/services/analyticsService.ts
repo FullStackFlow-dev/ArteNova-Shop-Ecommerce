@@ -7,6 +7,10 @@ import {
   TrafficSource,
   VisitorDevice,
 } from '../types';
+import {
+  appendLocalAnalyticsEvent,
+  upsertLocalActiveSession,
+} from './localAdminStore';
 
 const SESSION_STORAGE_KEY = 'artenova_session_id_v1';
 
@@ -119,6 +123,39 @@ export async function trackAnalyticsEvent(params: {
       `evt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
     );
     const currentPage = (params.page || 'Accueil Boutique').slice(0, 160);
+    const nowIso = new Date().toISOString();
+
+    appendLocalAnalyticsEvent({
+      id: eventId,
+      sessionId,
+      type: params.type,
+      page: currentPage,
+      ...(params.productId ? { productId: params.productId.slice(0, 128) } : {}),
+      ...(params.productName ? { productName: params.productName.slice(0, 160) } : {}),
+      ...(params.category ? { category: params.category.slice(0, 64) } : {}),
+      ...(typeof params.amount === 'number' && params.amount >= 0
+        ? { amount: Math.round(params.amount) }
+        : {}),
+      ...(params.searchQuery && params.searchQuery.trim()
+        ? { searchQuery: params.searchQuery.trim().slice(0, 120) }
+        : {}),
+      source: ctx.source,
+      device: ctx.device,
+      city: ctx.city.slice(0, 80),
+      country: ctx.country.slice(0, 16),
+      createdAt: nowIso,
+    });
+
+    upsertLocalActiveSession({
+      sessionId,
+      currentPage,
+      ...(params.productName ? { lastProduct: params.productName.slice(0, 160) } : {}),
+      source: ctx.source,
+      device: ctx.device,
+      city: ctx.city.slice(0, 80),
+      country: ctx.country.slice(0, 16),
+      lastSeenAt: nowIso,
+    });
 
     const eventPayload: Record<string, unknown> = {
       id: eventId,

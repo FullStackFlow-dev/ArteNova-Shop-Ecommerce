@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState, FormEvent } from 'react';
-import { User } from 'firebase/auth';
 import {
   collection,
   limit,
@@ -24,9 +23,6 @@ import {
   Edit3,
   AlertTriangle,
   CheckCircle2,
-  LogOut,
-  LogIn,
-  ShieldAlert,
   Database,
   Menu,
   X,
@@ -34,6 +30,8 @@ import {
   BarChart3,
   Globe,
   Lock,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../../firebase';
 import {
@@ -52,6 +50,7 @@ import { STORE_INFO } from '../../constants';
 import { formatPrice } from '../../utils/shopUtils';
 import {
   DEFAULT_SEO_GEO_CONFIG,
+  INITIAL_CATALOGS,
   adjustProductStock,
   createOrderManuallyByAdmin,
   deleteCartByAdmin,
@@ -65,14 +64,27 @@ import {
   saveSeoGeoConfig,
   saveStoreSettings,
   seedStoreDataToFirestore,
-  signInWithGoogleAndSyncProfile,
-  signOutAccount,
   softDeleteProduct,
   timestampToIso,
   updateCartStatusByAdmin,
   updateOrderByAdmin,
   updateUserByAdmin,
 } from '../../services/storeService';
+import {
+  LOCAL_STORE_EVENT,
+  getDefaultSeededProducts,
+  getLocalActiveSessions,
+  getLocalAnalyticsEvents,
+  getLocalCarts,
+  getLocalCatalogs,
+  getLocalOrders,
+  getLocalProducts,
+  getLocalSeoGeoConfig,
+  getLocalStoreSettings,
+  getLocalUsers,
+  hasLocalCatalogsOverride,
+  hasLocalProductsOverride,
+} from '../../services/localAdminStore';
 import AdminProductModal from './AdminProductModal';
 import AdminCatalogModal from './AdminCatalogModal';
 import AdminOrderModal from './AdminOrderModal';
@@ -92,27 +104,45 @@ type AdminTab =
   | 'settings';
 
 interface AdminDashboardProps {
-  user: User | null;
-  authReady: boolean;
   isAdmin: boolean;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
   onExitAdmin: () => void;
   onLockAdmin: () => void;
   onNotify: (message: string) => void;
 }
 
 const ORDER_STATUS_LABELS: Record<OrderStatus, { label: string; style: string }> = {
-  pending: { label: 'En attente', style: 'text-amber-700 bg-amber-50 border-amber-200' },
-  confirmed: { label: 'Confirmée', style: 'text-blue-700 bg-blue-50 border-blue-200' },
-  processing: { label: 'En préparation', style: 'text-indigo-700 bg-indigo-50 border-indigo-200' },
-  shipped: { label: 'Expédiée', style: 'text-purple-700 bg-purple-50 border-purple-200' },
-  delivered: { label: 'Livrée', style: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
-  cancelled: { label: 'Annulée', style: 'text-red-700 bg-red-50 border-red-200' },
+  pending: {
+    label: 'En attente',
+    style: 'text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/60 dark:border-amber-800',
+  },
+  confirmed: {
+    label: 'Confirmée',
+    style: 'text-blue-700 bg-blue-50 border-blue-200 dark:text-blue-300 dark:bg-blue-950/60 dark:border-blue-800',
+  },
+  processing: {
+    label: 'En préparation',
+    style: 'text-indigo-700 bg-indigo-50 border-indigo-200 dark:text-indigo-300 dark:bg-indigo-950/60 dark:border-indigo-800',
+  },
+  shipped: {
+    label: 'Expédiée',
+    style: 'text-purple-700 bg-purple-50 border-purple-200 dark:text-purple-300 dark:bg-purple-950/60 dark:border-purple-800',
+  },
+  delivered: {
+    label: 'Livrée',
+    style: 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/60 dark:border-emerald-800',
+  },
+  cancelled: {
+    label: 'Annulée',
+    style: 'text-red-700 bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-950/60 dark:border-red-800',
+  },
 };
 
 const AdminDashboard = ({
-  user,
-  authReady,
   isAdmin,
+  theme,
+  onToggleTheme,
   onExitAdmin,
   onLockAdmin,
   onNotify,
@@ -164,18 +194,48 @@ const AdminDashboard = ({
   // Settings form
   const [savingSettings, setSavingSettings] = useState(false);
 
-  // Live Firestore subscriptions (strictly gated on authReady && isAdmin)
+  // Sync local passcode-mode store & Firestore collections (no Google login required for admin console)
   useEffect(() => {
-    if (!authReady || !user || !isAdmin) {
-      setLoading(false);
-      return;
-    }
+    const syncFromLocal = () => {
+      if (!isAdmin) {
+        if (hasLocalProductsOverride()) {
+          setProducts(getLocalProducts());
+        }
+        if (hasLocalCatalogsOverride()) {
+          setCatalogs(getLocalCatalogs());
+        }
+        setOrders(getLocalOrders());
+        setUsers(getLocalUsers());
+        setCarts(getLocalCarts());
+        setAnalyticsEvents(getLocalAnalyticsEvents());
+        setActiveSessions(getLocalActiveSessions());
+
+        const localSettings = getLocalStoreSettings();
+        if (localSettings) setStoreSettings(localSettings);
+
+        const localSeo = getLocalSeoGeoConfig();
+        if (localSeo) setSeoGeoConfig(localSeo);
+      }
+    };
+
+    syncFromLocal();
+    window.addEventListener(LOCAL_STORE_EVENT, syncFromLocal);
 
     setLoading(true);
 
     const unsubProducts = onSnapshot(
       query(collection(db, 'products'), orderBy('updatedAt', 'desc'), limit(100)),
       (snap) => {
+        if (!isAdmin && hasLocalProductsOverride()) {
+          setProducts(getLocalProducts());
+          setLoading(false);
+          return;
+        }
+        if (snap.empty) {
+          setProducts(hasLocalProductsOverride() ? getLocalProducts() : getDefaultSeededProducts());
+          setLoading(false);
+          return;
+        }
         const list: Product[] = snap.docs.map((d) => {
           const data = d.data();
           return {
@@ -203,15 +263,27 @@ const AdminDashboard = ({
         setProducts(list);
         setLoading(false);
       },
-      (err) => {
+      () => {
+        setProducts(hasLocalProductsOverride() ? getLocalProducts() : getDefaultSeededProducts());
         setLoading(false);
-        handleFirestoreError(err, OperationType.LIST, 'products');
       }
     );
 
     const unsubCatalogs = onSnapshot(
       query(collection(db, 'catalogs'), limit(50)),
       (snap) => {
+        if (!isAdmin && hasLocalCatalogsOverride()) {
+          setCatalogs(getLocalCatalogs());
+          return;
+        }
+        if (snap.empty) {
+          setCatalogs(
+            hasLocalCatalogsOverride()
+              ? getLocalCatalogs()
+              : INITIAL_CATALOGS.map((c) => ({ ...c }))
+          );
+          return;
+        }
         setCatalogs(
           snap.docs.map((d) => {
             const data = d.data();
@@ -228,70 +300,17 @@ const AdminDashboard = ({
           })
         );
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'catalogs')
-    );
-
-    const unsubOrders = onSnapshot(
-      query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(100)),
-      (snap) => {
-        setOrders(snap.docs.map((d) => mapOrderDoc(d.id, d.data())));
-      },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'orders')
-    );
-
-    const unsubUsers = onSnapshot(
-      query(collection(db, 'users'), limit(100)),
-      (snap) => {
-        setUsers(
-          snap.docs.map((d) => {
-            const data = d.data();
-            return {
-              uid: d.id,
-              displayName: String(data.displayName ?? 'Utilisateur'),
-              email: String(data.email ?? ''),
-              phone: data.phone ? String(data.phone) : undefined,
-              address: data.address ? String(data.address) : undefined,
-              role: data.role === 'admin' ? 'admin' : 'customer',
-              status: data.status === 'suspended' ? 'suspended' : 'active',
-              notes: data.notes ? String(data.notes) : undefined,
-              ordersCount: typeof data.ordersCount === 'number' ? data.ordersCount : 0,
-              totalSpent: typeof data.totalSpent === 'number' ? data.totalSpent : 0,
-              createdAt: timestampToIso(data.createdAt),
-              updatedAt: timestampToIso(data.updatedAt),
-            };
-          })
+      () => {
+        setCatalogs(
+          hasLocalCatalogsOverride() ? getLocalCatalogs() : INITIAL_CATALOGS.map((c) => ({ ...c }))
         );
-      },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'users')
-    );
-
-    const unsubCarts = onSnapshot(
-      query(collection(db, 'carts'), orderBy('updatedAt', 'desc'), limit(100)),
-      (snap) => {
-        setCarts(
-          snap.docs.map((d) => {
-            const data = d.data();
-            return {
-              id: d.id,
-              userId: String(data.userId ?? d.id),
-              userEmail: data.userEmail ? String(data.userEmail) : undefined,
-              userName: data.userName ? String(data.userName) : undefined,
-              items: Array.isArray(data.items) ? data.items : [],
-              itemCount: Number(data.itemCount ?? 0),
-              totalAmount: Number(data.totalAmount ?? 0),
-              status: data.status ?? 'active',
-              createdAt: timestampToIso(data.createdAt),
-              updatedAt: timestampToIso(data.updatedAt),
-            };
-          })
-        );
-      },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'carts')
+      }
     );
 
     const unsubSettings = onSnapshot(
       collection(db, 'storeSettings'),
       (snap) => {
+        if (!isAdmin && getLocalStoreSettings()) return;
         const docSnap = snap.docs[0];
         if (docSnap) {
           const data = docSnap.data();
@@ -309,62 +328,16 @@ const AdminDashboard = ({
           });
         }
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'storeSettings')
-    );
-
-    const unsubEvents = onSnapshot(
-      query(collection(db, 'analyticsEvents'), orderBy('createdAt', 'desc'), limit(200)),
-      (snap) => {
-        setAnalyticsEvents(
-          snap.docs.map((d) => {
-            const data = d.data();
-            return {
-              id: d.id,
-              sessionId: String(data.sessionId ?? ''),
-              type: data.type,
-              page: data.page ? String(data.page) : undefined,
-              productId: data.productId ? String(data.productId) : undefined,
-              productName: data.productName ? String(data.productName) : undefined,
-              category: data.category ? String(data.category) : undefined,
-              amount: typeof data.amount === 'number' ? data.amount : undefined,
-              searchQuery: data.searchQuery ? String(data.searchQuery) : undefined,
-              source: data.source ?? 'Direct',
-              device: data.device ?? 'Desktop',
-              city: String(data.city ?? 'Dakar'),
-              country: String(data.country ?? 'SN'),
-              createdAt: timestampToIso(data.createdAt),
-            };
-          })
-        );
-      },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'analyticsEvents')
-    );
-
-    const unsubSessions = onSnapshot(
-      query(collection(db, 'activeSessions'), orderBy('lastSeenAt', 'desc'), limit(50)),
-      (snap) => {
-        setActiveSessions(
-          snap.docs.map((d) => {
-            const data = d.data();
-            return {
-              sessionId: d.id,
-              currentPage: String(data.currentPage ?? 'Accueil'),
-              lastProduct: data.lastProduct ? String(data.lastProduct) : undefined,
-              source: data.source ?? 'Direct',
-              device: data.device ?? 'Desktop',
-              city: String(data.city ?? 'Dakar'),
-              country: String(data.country ?? 'SN'),
-              lastSeenAt: timestampToIso(data.lastSeenAt),
-            };
-          })
-        );
-      },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'activeSessions')
+      () => {
+        const local = getLocalStoreSettings();
+        if (local) setStoreSettings(local);
+      }
     );
 
     const unsubSeoGeo = onSnapshot(
       query(collection(db, 'seoGeoConfig'), limit(5)),
       (snap) => {
+        if (!isAdmin && getLocalSeoGeoConfig()) return;
         const docSnap = snap.docs[0];
         if (docSnap) {
           const data = docSnap.data();
@@ -392,21 +365,141 @@ const AdminDashboard = ({
           });
         }
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'seoGeoConfig')
+      () => {
+        const local = getLocalSeoGeoConfig();
+        if (local) setSeoGeoConfig(local);
+      }
     );
 
+    let unsubOrders: (() => void) | undefined;
+    let unsubUsers: (() => void) | undefined;
+    let unsubCarts: (() => void) | undefined;
+    let unsubEvents: (() => void) | undefined;
+    let unsubSessions: (() => void) | undefined;
+
+    if (isAdmin) {
+      unsubOrders = onSnapshot(
+        query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(100)),
+        (snap) => {
+          setOrders(snap.docs.map((d) => mapOrderDoc(d.id, d.data())));
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, 'orders')
+      );
+
+      unsubUsers = onSnapshot(
+        query(collection(db, 'users'), limit(100)),
+        (snap) => {
+          setUsers(
+            snap.docs.map((d) => {
+              const data = d.data();
+              return {
+                uid: d.id,
+                displayName: String(data.displayName ?? 'Utilisateur'),
+                email: String(data.email ?? ''),
+                phone: data.phone ? String(data.phone) : undefined,
+                address: data.address ? String(data.address) : undefined,
+                role: data.role === 'admin' ? 'admin' : 'customer',
+                status: data.status === 'suspended' ? 'suspended' : 'active',
+                notes: data.notes ? String(data.notes) : undefined,
+                ordersCount: typeof data.ordersCount === 'number' ? data.ordersCount : 0,
+                totalSpent: typeof data.totalSpent === 'number' ? data.totalSpent : 0,
+                createdAt: timestampToIso(data.createdAt),
+                updatedAt: timestampToIso(data.updatedAt),
+              };
+            })
+          );
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, 'users')
+      );
+
+      unsubCarts = onSnapshot(
+        query(collection(db, 'carts'), orderBy('updatedAt', 'desc'), limit(100)),
+        (snap) => {
+          setCarts(
+            snap.docs.map((d) => {
+              const data = d.data();
+              return {
+                id: d.id,
+                userId: String(data.userId ?? d.id),
+                userEmail: data.userEmail ? String(data.userEmail) : undefined,
+                userName: data.userName ? String(data.userName) : undefined,
+                items: Array.isArray(data.items) ? data.items : [],
+                itemCount: Number(data.itemCount ?? 0),
+                totalAmount: Number(data.totalAmount ?? 0),
+                status: data.status ?? 'active',
+                createdAt: timestampToIso(data.createdAt),
+                updatedAt: timestampToIso(data.updatedAt),
+              };
+            })
+          );
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, 'carts')
+      );
+
+      unsubEvents = onSnapshot(
+        query(collection(db, 'analyticsEvents'), orderBy('createdAt', 'desc'), limit(200)),
+        (snap) => {
+          setAnalyticsEvents(
+            snap.docs.map((d) => {
+              const data = d.data();
+              return {
+                id: d.id,
+                sessionId: String(data.sessionId ?? ''),
+                type: data.type,
+                page: data.page ? String(data.page) : undefined,
+                productId: data.productId ? String(data.productId) : undefined,
+                productName: data.productName ? String(data.productName) : undefined,
+                category: data.category ? String(data.category) : undefined,
+                amount: typeof data.amount === 'number' ? data.amount : undefined,
+                searchQuery: data.searchQuery ? String(data.searchQuery) : undefined,
+                source: data.source ?? 'Direct',
+                device: data.device ?? 'Desktop',
+                city: String(data.city ?? 'Dakar'),
+                country: String(data.country ?? 'SN'),
+                createdAt: timestampToIso(data.createdAt),
+              };
+            })
+          );
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, 'analyticsEvents')
+      );
+
+      unsubSessions = onSnapshot(
+        query(collection(db, 'activeSessions'), orderBy('lastSeenAt', 'desc'), limit(50)),
+        (snap) => {
+          setActiveSessions(
+            snap.docs.map((d) => {
+              const data = d.data();
+              return {
+                sessionId: d.id,
+                currentPage: String(data.currentPage ?? 'Accueil'),
+                lastProduct: data.lastProduct ? String(data.lastProduct) : undefined,
+                source: data.source ?? 'Direct',
+                device: data.device ?? 'Desktop',
+                city: String(data.city ?? 'Dakar'),
+                country: String(data.country ?? 'SN'),
+                lastSeenAt: timestampToIso(data.lastSeenAt),
+              };
+            })
+          );
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, 'activeSessions')
+      );
+    }
+
     return () => {
+      window.removeEventListener(LOCAL_STORE_EVENT, syncFromLocal);
       unsubProducts();
       unsubCatalogs();
-      unsubOrders();
-      unsubUsers();
-      unsubCarts();
       unsubSettings();
-      unsubEvents();
-      unsubSessions();
       unsubSeoGeo();
+      unsubOrders?.();
+      unsubUsers?.();
+      unsubCarts?.();
+      unsubEvents?.();
+      unsubSessions?.();
     };
-  }, [authReady, user, isAdmin]);
+  }, [isAdmin]);
 
   // Derived metrics
   const activeProducts = useMemo(
@@ -436,6 +529,14 @@ const AdminDashboard = ({
     () => carts.filter((c) => c.status === 'active' && c.itemCount > 0),
     [carts]
   );
+  const liveSessionsCount = useMemo(() => {
+    const fiveMinAgo = Date.now() - 5 * 60 * 1000;
+    return activeSessions.filter((s) => {
+      if (!s.lastSeenAt) return false;
+      const t = new Date(s.lastSeenAt).getTime();
+      return !Number.isNaN(t) && t >= fiveMinAgo;
+    }).length;
+  }, [activeSessions]);
 
   // Filtered lists
   const filteredProducts = useMemo(() => {
@@ -517,100 +618,7 @@ const AdminDashboard = ({
     }
   };
 
-  const handleSignIn = async () => {
-    try {
-      await signInWithGoogleAndSyncProfile();
-      onNotify('Connexion réussie.');
-    } catch {
-      onNotify('Connexion annulée ou impossible.');
-    }
-  };
-
-  // ==================== AUTH GATE ====================
-  if (!authReady) {
-    return (
-      <div className="min-h-screen bg-[#F6F6F7] flex items-center justify-center p-6">
-        <div className="text-sm text-neutral-500">Vérification de la session administrateur...</div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-[#F6F6F7] flex items-center justify-center p-6">
-        <div className="bg-white border border-neutral-200 max-w-md w-full p-8 space-y-6">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-neutral-900 text-white flex items-center justify-center font-serif text-xl">
-              A
-            </div>
-            <div>
-              <h1 className="text-lg font-semibold text-neutral-900">ArtéNova Admin</h1>
-              <p className="text-xs text-neutral-500">Console de gestion boutique</p>
-            </div>
-          </div>
-          <p className="text-sm text-neutral-600 leading-relaxed">
-            Connectez-vous avec votre compte Google administrateur pour gérer les produits, les
-            stocks, les catalogues, les utilisateurs, les paniers et les commandes.
-          </p>
-          <div className="space-y-3">
-            <button
-              onClick={handleSignIn}
-              className="w-full bg-neutral-900 text-white py-3 px-4 text-xs font-medium rounded-md hover:bg-neutral-800 transition-colors flex items-center justify-center gap-2"
-            >
-              <LogIn size={15} />
-              Se connecter avec Google
-            </button>
-            <button
-              onClick={onExitAdmin}
-              className="w-full border border-neutral-300 text-neutral-700 py-3 px-4 text-xs font-medium rounded-md hover:bg-neutral-50 transition-colors"
-            >
-              Retour à la boutique
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isAdmin) {
-    return (
-      <div className="min-h-screen bg-[#F6F6F7] flex items-center justify-center p-6">
-        <div className="bg-white border border-neutral-200 max-w-md w-full p-8 space-y-5">
-          <div className="w-11 h-11 bg-red-50 text-red-600 rounded-md flex items-center justify-center">
-            <ShieldAlert size={22} />
-          </div>
-          <h1 className="text-lg font-semibold text-neutral-900">Accès administrateur requis</h1>
-          <p className="text-sm text-neutral-600 leading-relaxed">
-            Le compte <span className="font-medium text-neutral-900">{user.email}</span> n’a pas
-            les autorisations administrateur sur cette boutique.
-          </p>
-          <div className="flex gap-3">
-            <button
-              onClick={onExitAdmin}
-              className="flex-1 bg-neutral-900 text-white py-2.5 px-4 text-xs font-medium rounded-md hover:bg-neutral-800"
-            >
-              Retour boutique
-            </button>
-            <button
-              onClick={() => signOutAccount()}
-              className="px-4 py-2.5 text-xs font-medium border border-neutral-300 rounded-md hover:bg-neutral-50"
-            >
-              Déconnexion
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const liveSessionsCount = useMemo(() => {
-    const fiveMinAgo = Date.now() - 5 * 60 * 1000;
-    return activeSessions.filter((s) => {
-      if (!s.lastSeenAt) return false;
-      const t = new Date(s.lastSeenAt).getTime();
-      return !Number.isNaN(t) && t >= fiveMinAgo;
-    }).length;
-  }, [activeSessions]);
+  // Passcode-only admin access (Google Sign-In gate removed as requested)
 
   const navItems: { id: AdminTab; label: string; icon: typeof LayoutDashboard; badge?: number }[] = [
     { id: 'overview', label: 'Accueil', icon: LayoutDashboard },
@@ -638,10 +646,10 @@ const AdminDashboard = ({
   const activeNavLabel = navItems.find((n) => n.id === activeTab)?.label ?? 'Accueil';
 
   return (
-    <div className="min-h-screen bg-[#F6F6F7] text-neutral-900 flex flex-col lg:flex-row font-sans">
+    <div className="min-h-screen bg-[#F6F6F7] dark:bg-[#0B0F17] text-neutral-900 dark:text-neutral-100 flex flex-col lg:flex-row font-sans transition-colors">
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-[150] w-64 bg-[#1A1A1A] text-neutral-200 flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-[150] w-64 bg-[#1A1A1A] dark:bg-[#090D14] dark:border-r dark:border-neutral-800 text-neutral-200 flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -713,15 +721,8 @@ const AdminDashboard = ({
           </button>
 
           <div className="px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-neutral-400">
-            <span className="truncate">{user.email}</span>
-            <button
-              onClick={() => signOutAccount()}
-              title="Se déconnecter"
-              aria-label="Se déconnecter"
-              className="p-1.5 hover:text-white rounded"
-            >
-              <LogOut size={14} />
-            </button>
+            <span className="truncate">Contrôle par mot de passe</span>
+            <Lock size={13} className="text-[#D4AF37] shrink-0" />
           </div>
         </div>
       </aside>
@@ -729,17 +730,19 @@ const AdminDashboard = ({
       {/* Main Workspace */}
       <div className="flex-grow flex flex-col min-w-0">
         {/* Top Bar Contract */}
-        <header className="bg-white border-b border-neutral-200 px-6 py-3.5 flex items-center justify-between gap-4 sticky top-0 z-30">
+        <header className="bg-white dark:bg-[#111827] border-b border-neutral-200 dark:border-neutral-800 px-6 py-3.5 flex items-center justify-between gap-4 sticky top-0 z-30 transition-colors">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(true)}
               aria-label="Menu"
-              className="lg:hidden p-2 -ml-2 text-neutral-600 hover:text-neutral-900"
+              className="lg:hidden p-2 -ml-2 text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white"
             >
               <Menu size={18} />
             </button>
-            <div className="flex items-center gap-2 text-xs text-neutral-500 truncate">
-              <span className="font-medium text-neutral-900">ArtéNova Boutique</span>
+            <div className="flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400 truncate">
+              <span className="font-medium text-neutral-900 dark:text-neutral-100">
+                ArtéNova Boutique
+              </span>
               <span aria-hidden="true">/</span>
               <span className="truncate">{activeNavLabel}</span>
             </div>
@@ -747,8 +750,22 @@ const AdminDashboard = ({
 
           <div className="flex items-center gap-2.5 shrink-0">
             <button
+              type="button"
+              onClick={onToggleTheme}
+              className="px-3 py-2 text-xs font-medium border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-200 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              title={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
+              aria-label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
+            >
+              {theme === 'dark' ? (
+                <Sun size={13} className="text-[#D4AF37]" />
+              ) : (
+                <Moon size={13} />
+              )}
+              <span className="hidden md:inline">{theme === 'dark' ? 'Clair' : 'Sombre'}</span>
+            </button>
+            <button
               onClick={onLockAdmin}
-              className="px-3 py-2 text-xs font-medium border border-neutral-300 bg-white text-neutral-700 rounded-md hover:bg-neutral-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="px-3 py-2 text-xs font-medium border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-200 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               title="Verrouiller la session et revenir à la boutique"
             >
               <Lock size={13} />
@@ -758,7 +775,7 @@ const AdminDashboard = ({
               <button
                 onClick={handleSeedCatalog}
                 disabled={seeding}
-                className="px-3.5 py-2 text-xs font-medium border border-neutral-300 bg-white text-neutral-800 rounded-md hover:bg-neutral-50 inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+                className="px-3.5 py-2 text-xs font-medium border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-100 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800 inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
               >
                 <Database size={14} />
                 {seeding ? 'Synchronisation...' : 'Synchroniser catalogue'}
@@ -769,7 +786,7 @@ const AdminDashboard = ({
                 setEditingProduct(null);
                 setProductModalOpen(true);
               }}
-              className="px-4 py-2 text-xs font-medium bg-neutral-900 text-white rounded-md hover:bg-neutral-800 inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+              className="px-4 py-2 text-xs font-medium bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 rounded-md hover:bg-neutral-800 dark:hover:bg-[#E5C158] inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
             >
               <Plus size={14} />
               Ajouter un produit
@@ -783,12 +800,12 @@ const AdminDashboard = ({
           {activeTab === 'overview' && (
             <>
               {products.length === 0 && !loading && (
-                <div className="bg-white border border-amber-300 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="bg-white dark:bg-[#111827] border border-amber-300 dark:border-amber-700 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
-                    <h2 className="text-sm font-semibold text-neutral-900">
+                    <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                       Base Firestore prête — catalogue initial non synchronisé
                     </h2>
-                    <p className="text-xs text-neutral-600">
+                    <p className="text-xs text-neutral-600 dark:text-neutral-300">
                       Importez en un clic les 21 produits et 4 catalogues d’ArtéNova Shop dans
                       Firestore pour les modifier, gérer leurs stocks et supprimer/restaurer des
                       articles.
@@ -797,7 +814,7 @@ const AdminDashboard = ({
                   <button
                     onClick={handleSeedCatalog}
                     disabled={seeding}
-                    className="px-4 py-2.5 bg-neutral-900 text-white text-xs font-medium rounded-md hover:bg-neutral-800 whitespace-nowrap shrink-0 inline-flex items-center gap-2"
+                    className="px-4 py-2.5 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 text-xs font-medium rounded-md hover:bg-neutral-800 dark:hover:bg-[#E5C158] whitespace-nowrap shrink-0 inline-flex items-center gap-2 transition-colors"
                   >
                     <Database size={14} />
                     {seeding ? 'Importation...' : 'Importer le catalogue initial'}
@@ -807,42 +824,50 @@ const AdminDashboard = ({
 
               {/* 4 KPI Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white border border-neutral-200 p-5">
-                  <div className="text-xs text-neutral-500 mb-1">Chiffre d’affaires</div>
-                  <div className="text-2xl font-semibold text-neutral-900 tabular-nums">
+                <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-5">
+                  <div className="text-xs text-neutral-500 dark:text-neutral-400 mb-1">
+                    Chiffre d’affaires
+                  </div>
+                  <div className="text-2xl font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">
                     {formatPrice(totalRevenue)}
                   </div>
-                  <div className="text-[11px] text-neutral-500 mt-1 tabular-nums">
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1 tabular-nums">
                     {orders.length} commandes enregistrées
                   </div>
                 </div>
 
-                <div className="bg-white border border-neutral-200 p-5">
-                  <div className="text-xs text-neutral-500 mb-1">Produits actifs</div>
-                  <div className="text-2xl font-semibold text-neutral-900 tabular-nums">
+                <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-5">
+                  <div className="text-xs text-neutral-500 dark:text-neutral-400 mb-1">
+                    Produits actifs
+                  </div>
+                  <div className="text-2xl font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">
                     {activeProducts.filter((p) => p.status === 'active').length}
                   </div>
-                  <div className="text-[11px] text-neutral-500 mt-1 tabular-nums">
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1 tabular-nums">
                     {deletedProducts.length} dans la corbeille
                   </div>
                 </div>
 
-                <div className="bg-white border border-neutral-200 p-5">
-                  <div className="text-xs text-neutral-500 mb-1">Stocks critiques (≤ 5)</div>
-                  <div className="text-2xl font-semibold text-amber-700 tabular-nums">
+                <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-5">
+                  <div className="text-xs text-neutral-500 dark:text-neutral-400 mb-1">
+                    Stocks critiques (≤ 5)
+                  </div>
+                  <div className="text-2xl font-semibold text-amber-700 dark:text-amber-400 tabular-nums">
                     {lowStockProducts.length}
                   </div>
-                  <div className="text-[11px] text-neutral-500 mt-1">
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1">
                     À réapprovisionner rapidement
                   </div>
                 </div>
 
-                <div className="bg-white border border-neutral-200 p-5">
-                  <div className="text-xs text-neutral-500 mb-1">Paniers actifs & clients</div>
-                  <div className="text-2xl font-semibold text-neutral-900 tabular-nums">
+                <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-5">
+                  <div className="text-xs text-neutral-500 dark:text-neutral-400 mb-1">
+                    Paniers actifs & clients
+                  </div>
+                  <div className="text-2xl font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">
                     {activeCarts.length} / {users.length}
                   </div>
-                  <div className="text-[11px] text-neutral-500 mt-1">
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1">
                     Paniers en cours · Comptes
                   </div>
                 </div>
@@ -850,25 +875,27 @@ const AdminDashboard = ({
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Recent Orders */}
-                <div className="lg:col-span-2 bg-white border border-neutral-200">
-                  <div className="px-5 py-4 border-b border-neutral-200 flex items-center justify-between">
-                    <h2 className="text-sm font-semibold">Dernières commandes</h2>
+                <div className="lg:col-span-2 bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800">
+                  <div className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+                    <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                      Dernières commandes
+                    </h2>
                     <button
                       onClick={() => setActiveTab('orders')}
-                      className="text-xs font-medium text-neutral-600 hover:text-neutral-900"
+                      className="text-xs font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100"
                     >
                       Tout voir
                     </button>
                   </div>
                   {orders.length === 0 ? (
-                    <div className="p-8 text-center text-xs text-neutral-500 space-y-3">
+                    <div className="p-8 text-center text-xs text-neutral-500 dark:text-neutral-400 space-y-3">
                       <p>Aucune commande enregistrée pour le moment.</p>
                       <button
                         onClick={() => {
                           setEditingOrder(null);
                           setOrderModalOpen(true);
                         }}
-                        className="px-4 py-2 bg-neutral-900 text-white rounded-md text-xs font-medium"
+                        className="px-4 py-2 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 rounded-md text-xs font-medium"
                       >
                         Créer une commande test
                       </button>
@@ -876,7 +903,7 @@ const AdminDashboard = ({
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-500">
+                        <thead className="bg-neutral-50 dark:bg-neutral-900/80 border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
                           <tr>
                             <th className="py-2.5 px-4 font-medium">Commande</th>
                             <th className="py-2.5 px-4 font-medium">Client</th>
@@ -884,7 +911,7 @@ const AdminDashboard = ({
                             <th className="py-2.5 px-4 font-medium text-right">Total</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-neutral-200">
+                        <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                           {orders.slice(0, 6).map((order) => (
                             <tr
                               key={order.id}
@@ -892,12 +919,14 @@ const AdminDashboard = ({
                                 setEditingOrder(order);
                                 setOrderModalOpen(true);
                               }}
-                              className="hover:bg-neutral-50 cursor-pointer"
+                              className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 cursor-pointer transition-colors"
                             >
-                              <td className="py-3 px-4 font-mono font-medium">
+                              <td className="py-3 px-4 font-mono font-medium text-neutral-900 dark:text-neutral-100">
                                 {order.orderNumber}
                               </td>
-                              <td className="py-3 px-4">{order.customerName}</td>
+                              <td className="py-3 px-4 text-neutral-700 dark:text-neutral-300">
+                                {order.customerName}
+                              </td>
                               <td className="py-3 px-4">
                                 <span
                                   className={`px-2 py-0.5 border text-[11px] font-medium ${
@@ -907,7 +936,7 @@ const AdminDashboard = ({
                                   {ORDER_STATUS_LABELS[order.status].label}
                                 </span>
                               </td>
-                              <td className="py-3 px-4 text-right font-semibold tabular-nums">
+                              <td className="py-3 px-4 text-right font-semibold tabular-nums text-neutral-900 dark:text-neutral-100">
                                 {formatPrice(order.totalAmount)}
                               </td>
                             </tr>
@@ -919,33 +948,39 @@ const AdminDashboard = ({
                 </div>
 
                 {/* Low Stock Alerts */}
-                <div className="bg-white border border-neutral-200">
-                  <div className="px-5 py-4 border-b border-neutral-200 flex items-center justify-between">
-                    <h2 className="text-sm font-semibold">Alertes stock</h2>
+                <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800">
+                  <div className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+                    <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                      Alertes stock
+                    </h2>
                     <button
                       onClick={() => setActiveTab('inventory')}
-                      className="text-xs font-medium text-neutral-600 hover:text-neutral-900"
+                      className="text-xs font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100"
                     >
                       Gérer stocks
                     </button>
                   </div>
                   {lowStockProducts.length === 0 ? (
-                    <div className="p-8 text-center text-xs text-neutral-500">
+                    <div className="p-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
                       Tous les stocks sont à un niveau sain.
                     </div>
                   ) : (
-                    <div className="divide-y divide-neutral-200">
+                    <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
                       {lowStockProducts.slice(0, 6).map((p) => (
                         <div key={p.id} className="p-4 flex items-center justify-between gap-3">
                           <div className="min-w-0">
-                            <div className="text-xs font-medium text-neutral-900 truncate">
+                            <div className="text-xs font-medium text-neutral-900 dark:text-neutral-100 truncate">
                               {p.name}
                             </div>
-                            <div className="text-[11px] text-neutral-500 font-mono">{p.sku}</div>
+                            <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono">
+                              {p.sku}
+                            </div>
                           </div>
                           <span
                             className={`text-xs font-semibold tabular-nums shrink-0 ${
-                              (p.stock ?? 0) === 0 ? 'text-red-600' : 'text-amber-700'
+                              (p.stock ?? 0) === 0
+                                ? 'text-red-600 dark:text-red-400'
+                                : 'text-amber-700 dark:text-amber-400'
                             }`}
                           >
                             {p.stock ?? 0} restants
@@ -986,9 +1021,9 @@ const AdminDashboard = ({
 
           {/* ==================== PRODUCTS (WITH TRASH/DELETED) ==================== */}
           {activeTab === 'products' && (
-            <div className="bg-white border border-neutral-200">
-              <div className="p-4 border-b border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-1 bg-neutral-100 p-1 rounded-md">
+            <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800">
+              <div className="p-4 border-b border-neutral-200 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-1 bg-neutral-100 dark:bg-neutral-900 p-1 rounded-md">
                   {(
                     [
                       { id: 'all', label: `Tous (${products.length})` },
@@ -1008,8 +1043,8 @@ const AdminDashboard = ({
                       onClick={() => setProductFilter(tab.id)}
                       className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
                         productFilter === tab.id
-                          ? 'bg-white text-neutral-900 shadow-xs'
-                          : 'text-neutral-600 hover:text-neutral-900'
+                          ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-xs'
+                          : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
                       }`}
                     >
                       {tab.label}
@@ -1028,19 +1063,19 @@ const AdminDashboard = ({
                       value={productSearch}
                       onChange={(e) => setProductSearch(e.target.value)}
                       placeholder="Rechercher produit ou SKU..."
-                      className="border border-neutral-300 rounded-md pl-8 pr-3 py-1.5 text-xs w-60 focus:outline-none focus:border-neutral-900"
+                      className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 rounded-md pl-8 pr-3 py-1.5 text-xs w-60 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                     />
                   </div>
                 </div>
               </div>
 
               {loading ? (
-                <div className="p-8 text-center text-xs text-neutral-500">
+                <div className="p-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
                   Chargement des produits...
                 </div>
               ) : filteredProducts.length === 0 ? (
                 <div className="p-12 text-center space-y-3">
-                  <p className="text-sm text-neutral-600">
+                  <p className="text-sm text-neutral-600 dark:text-neutral-400">
                     {productFilter === 'deleted'
                       ? 'Aucun produit dans la corbeille.'
                       : 'Aucun produit trouvé.'}
@@ -1048,7 +1083,7 @@ const AdminDashboard = ({
                   {products.length === 0 && (
                     <button
                       onClick={handleSeedCatalog}
-                      className="px-4 py-2 bg-neutral-900 text-white text-xs font-medium rounded-md"
+                      className="px-4 py-2 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 text-xs font-medium rounded-md"
                     >
                       Importer le catalogue initial
                     </button>
@@ -1057,7 +1092,7 @@ const AdminDashboard = ({
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-500">
+                    <thead className="bg-neutral-50 dark:bg-neutral-900/80 border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
                       <tr>
                         <th className="py-3 px-4 font-medium">Produit</th>
                         <th className="py-3 px-4 font-medium">Catégorie</th>
@@ -1067,41 +1102,43 @@ const AdminDashboard = ({
                         <th className="py-3 px-4 font-medium text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-neutral-200">
+                    <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                       {filteredProducts.map((product) => (
-                        <tr key={product.id} className="hover:bg-neutral-50">
+                        <tr key={product.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors">
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-3">
                               <img
                                 src={product.image}
                                 alt={product.name}
-                                className="w-10 h-10 object-cover bg-neutral-100 border border-neutral-200 shrink-0"
+                                className="w-10 h-10 object-cover bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 shrink-0"
                                 referrerPolicy="no-referrer"
                               />
                               <div className="min-w-0">
-                                <div className="font-medium text-neutral-900 truncate max-w-[240px]">
+                                <div className="font-medium text-neutral-900 dark:text-neutral-100 truncate max-w-[240px]">
                                   {product.name}
                                 </div>
-                                <div className="text-[11px] text-neutral-500 font-mono">
+                                <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono">
                                   {product.sku ?? product.id}
                                 </div>
                               </div>
                             </div>
                           </td>
-                          <td className="py-3 px-4 text-neutral-600">{product.category}</td>
+                          <td className="py-3 px-4 text-neutral-600 dark:text-neutral-300">
+                            {product.category}
+                          </td>
                           <td className="py-3 px-4">
                             {product.status === 'active' && (
-                              <span className="px-2 py-0.5 text-[11px] font-medium border border-emerald-200 bg-emerald-50 text-emerald-700">
+                              <span className="px-2 py-0.5 text-[11px] font-medium border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                                 Actif
                               </span>
                             )}
                             {product.status === 'draft' && (
-                              <span className="px-2 py-0.5 text-[11px] font-medium border border-amber-200 bg-amber-50 text-amber-700">
+                              <span className="px-2 py-0.5 text-[11px] font-medium border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                                 Brouillon
                               </span>
                             )}
                             {product.status === 'deleted' && (
-                              <span className="px-2 py-0.5 text-[11px] font-medium border border-red-200 bg-red-50 text-red-700">
+                              <span className="px-2 py-0.5 text-[11px] font-medium border border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300">
                                 Supprimé
                               </span>
                             )}
@@ -1109,15 +1146,15 @@ const AdminDashboard = ({
                           <td
                             className={`py-3 px-4 text-right tabular-nums font-medium ${
                               (product.stock ?? 0) === 0
-                                ? 'text-red-600'
+                                ? 'text-red-600 dark:text-red-400'
                                 : (product.stock ?? 0) <= 5
-                                ? 'text-amber-700'
-                                : 'text-neutral-900'
+                                ? 'text-amber-700 dark:text-amber-400'
+                                : 'text-neutral-900 dark:text-neutral-100'
                             }`}
                           >
                             {product.stock ?? 0} en stock
                           </td>
-                          <td className="py-3 px-4 text-right tabular-nums font-semibold">
+                          <td className="py-3 px-4 text-right tabular-nums font-semibold text-neutral-900 dark:text-neutral-100">
                             {formatPrice(product.price)}
                           </td>
                           <td className="py-3 px-4 text-right">
@@ -1130,7 +1167,7 @@ const AdminDashboard = ({
                                       onNotify(`${product.name} restauré en boutique.`);
                                     }}
                                     title="Restaurer"
-                                    className="px-2.5 py-1 text-[11px] font-medium border border-neutral-300 rounded hover:bg-neutral-100 inline-flex items-center gap-1"
+                                    className="px-2.5 py-1 text-[11px] font-medium border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 inline-flex items-center gap-1"
                                   >
                                     <RotateCcw size={12} />
                                     Restaurer
@@ -1141,7 +1178,7 @@ const AdminDashboard = ({
                                       onNotify(`${product.name} supprimé définitivement.`);
                                     }}
                                     title="Supprimer définitivement"
-                                    className="px-2.5 py-1 text-[11px] font-medium text-red-600 border border-red-200 rounded hover:bg-red-50 inline-flex items-center gap-1"
+                                    className="px-2.5 py-1 text-[11px] font-medium text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 rounded hover:bg-red-50 dark:hover:bg-red-950/50 inline-flex items-center gap-1"
                                   >
                                     <Trash2 size={12} />
                                     Purger
@@ -1155,7 +1192,7 @@ const AdminDashboard = ({
                                       setProductModalOpen(true);
                                     }}
                                     title="Modifier"
-                                    className="p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60 rounded"
+                                    className="p-1.5 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-800 rounded"
                                   >
                                     <Edit3 size={14} />
                                   </button>
@@ -1165,7 +1202,7 @@ const AdminDashboard = ({
                                       onNotify(`${product.name} déplacé dans les produits supprimés.`);
                                     }}
                                     title="Mettre à la corbeille"
-                                    className="p-1.5 text-neutral-500 hover:text-red-600 hover:bg-red-50 rounded"
+                                    className="p-1.5 text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 rounded"
                                   >
                                     <Trash2 size={14} />
                                   </button>
@@ -1184,9 +1221,9 @@ const AdminDashboard = ({
 
           {/* ==================== INVENTORY / STOCKS ==================== */}
           {activeTab === 'inventory' && (
-            <div className="bg-white border border-neutral-200">
-              <div className="p-4 border-b border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-1 bg-neutral-100 p-1 rounded-md">
+            <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800">
+              <div className="p-4 border-b border-neutral-200 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-900 p-1 rounded-md">
                   {(
                     [
                       { id: 'all', label: `Tous (${activeProducts.length})` },
@@ -1210,8 +1247,8 @@ const AdminDashboard = ({
                       onClick={() => setInventoryFilter(tab.id)}
                       className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
                         inventoryFilter === tab.id
-                          ? 'bg-white text-neutral-900 shadow-xs'
-                          : 'text-neutral-600 hover:text-neutral-900'
+                          ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-xs'
+                          : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
                       }`}
                     >
                       {tab.label}
@@ -1229,14 +1266,14 @@ const AdminDashboard = ({
                     value={inventorySearch}
                     onChange={(e) => setInventorySearch(e.target.value)}
                     placeholder="Filtrer par nom ou SKU..."
-                    className="border border-neutral-300 rounded-md pl-8 pr-3 py-1.5 text-xs w-60 focus:outline-none focus:border-neutral-900"
+                    className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 rounded-md pl-8 pr-3 py-1.5 text-xs w-60 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                   />
                 </div>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-500">
+                  <thead className="bg-neutral-50 dark:bg-neutral-900/80 border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
                     <tr>
                       <th className="py-3 px-4 font-medium">Produit</th>
                       <th className="py-3 px-4 font-medium">SKU</th>
@@ -1245,35 +1282,37 @@ const AdminDashboard = ({
                       <th className="py-3 px-4 font-medium text-right">Ajustement rapide</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-200">
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                     {filteredInventory.map((product) => {
                       const currentStock = product.stock ?? 0;
                       const draftVal = stockDrafts[product.id] ?? currentStock;
                       return (
-                        <tr key={product.id} className="hover:bg-neutral-50">
-                          <td className="py-3 px-4 font-medium text-neutral-900">{product.name}</td>
-                          <td className="py-3 px-4 font-mono text-neutral-500">
+                        <tr key={product.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors">
+                          <td className="py-3 px-4 font-medium text-neutral-900 dark:text-neutral-100">
+                            {product.name}
+                          </td>
+                          <td className="py-3 px-4 font-mono text-neutral-500 dark:text-neutral-400">
                             {product.sku ?? product.id}
                           </td>
                           <td className="py-3 px-4">
                             {currentStock === 0 ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-red-200 bg-red-50 text-red-700 text-[11px] font-medium">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300 text-[11px] font-medium">
                                 <AlertTriangle size={11} />
                                 Rupture
                               </span>
                             ) : currentStock <= 5 ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-amber-200 bg-amber-50 text-amber-700 text-[11px] font-medium">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[11px] font-medium">
                                 <AlertTriangle size={11} />
                                 Stock faible
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-emerald-200 bg-emerald-50 text-emerald-700 text-[11px] font-medium">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-[11px] font-medium">
                                 <CheckCircle2 size={11} />
                                 Disponible
                               </span>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-right tabular-nums font-semibold">
+                          <td className="py-3 px-4 text-right tabular-nums font-semibold text-neutral-900 dark:text-neutral-100">
                             {currentStock}
                           </td>
                           <td className="py-3 px-4 text-right">
@@ -1283,7 +1322,7 @@ const AdminDashboard = ({
                                   await adjustProductStock(product.id, Math.max(0, currentStock - 1));
                                   onNotify(`Stock mis à jour (${product.name})`);
                                 }}
-                                className="p-1.5 border border-neutral-300 rounded hover:bg-neutral-100"
+                                className="p-1.5 border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800"
                                 aria-label="Diminuer le stock"
                               >
                                 <Minus size={12} />
@@ -1298,14 +1337,14 @@ const AdminDashboard = ({
                                     [product.id]: Math.max(0, Number(e.target.value) || 0),
                                   }))
                                 }
-                                className="w-16 border border-neutral-300 rounded px-2 py-1 text-center tabular-nums text-xs"
+                                className="w-16 border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded px-2 py-1 text-center tabular-nums text-xs"
                               />
                               <button
                                 onClick={async () => {
                                   await adjustProductStock(product.id, currentStock + 1);
                                   onNotify(`Stock mis à jour (${product.name})`);
                                 }}
-                                className="p-1.5 border border-neutral-300 rounded hover:bg-neutral-100"
+                                className="p-1.5 border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800"
                                 aria-label="Augmenter le stock"
                               >
                                 <Plus size={12} />
@@ -1316,7 +1355,7 @@ const AdminDashboard = ({
                                     await adjustProductStock(product.id, draftVal);
                                     onNotify(`Stock de ${product.name} défini à ${draftVal}.`);
                                   }}
-                                  className="px-2.5 py-1 bg-neutral-900 text-white rounded text-[11px] font-medium"
+                                  className="px-2.5 py-1 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 rounded text-[11px] font-medium"
                                 >
                                   Appliquer
                                 </button>
@@ -1335,10 +1374,12 @@ const AdminDashboard = ({
           {/* ==================== CATALOGS ==================== */}
           {activeTab === 'catalogs' && (
             <div className="space-y-4">
-              <div className="flex justify-between items-center">
+              <div className="flex justify-between items-center gap-4">
                 <div>
-                  <h2 className="text-base font-semibold">Catalogues & Collections</h2>
-                  <p className="text-xs text-neutral-500">
+                  <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                    Catalogues & Collections
+                  </h2>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
                     Organisez vos produits en collections éditoriales et campagnes.
                   </p>
                 </div>
@@ -1347,16 +1388,16 @@ const AdminDashboard = ({
                     setEditingCatalog(null);
                     setCatalogModalOpen(true);
                   }}
-                  className="px-4 py-2 bg-neutral-900 text-white text-xs font-medium rounded-md hover:bg-neutral-800 inline-flex items-center gap-2"
+                  className="px-4 py-2 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 text-xs font-medium rounded-md hover:bg-neutral-800 dark:hover:bg-[#E5C158] inline-flex items-center gap-2 shrink-0"
                 >
                   <Plus size={14} />
                   Nouveau catalogue
                 </button>
               </div>
 
-              <div className="bg-white border border-neutral-200 overflow-x-auto">
+              <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-500">
+                  <thead className="bg-neutral-50 dark:bg-neutral-900/80 border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
                     <tr>
                       <th className="py-3 px-4 font-medium">Nom du catalogue</th>
                       <th className="py-3 px-4 font-medium">Slug</th>
@@ -1365,10 +1406,10 @@ const AdminDashboard = ({
                       <th className="py-3 px-4 font-medium text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-200">
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                     {catalogs.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="py-10 text-center text-neutral-500">
+                        <td colSpan={5} className="py-10 text-center text-neutral-500 dark:text-neutral-400">
                           Aucun catalogue créé. Cliquez sur « Nouveau catalogue » ou synchronisez le
                           catalogue initial.
                         </td>
@@ -1379,23 +1420,29 @@ const AdminDashboard = ({
                           (p) => p.catalogId === cat.id
                         ).length;
                         return (
-                          <tr key={cat.id} className="hover:bg-neutral-50">
+                          <tr key={cat.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors">
                             <td className="py-3 px-4">
-                              <div className="font-medium text-neutral-900">{cat.name}</div>
+                              <div className="font-medium text-neutral-900 dark:text-neutral-100">
+                                {cat.name}
+                              </div>
                               {cat.description && (
-                                <div className="text-[11px] text-neutral-500 truncate max-w-md">
+                                <div className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate max-w-md">
                                   {cat.description}
                                 </div>
                               )}
                             </td>
-                            <td className="py-3 px-4 font-mono text-neutral-500">{cat.slug}</td>
-                            <td className="py-3 px-4 tabular-nums font-medium">{linkedCount}</td>
+                            <td className="py-3 px-4 font-mono text-neutral-500 dark:text-neutral-400">
+                              {cat.slug}
+                            </td>
+                            <td className="py-3 px-4 tabular-nums font-medium text-neutral-900 dark:text-neutral-100">
+                              {linkedCount}
+                            </td>
                             <td className="py-3 px-4">
                               <span
                                 className={`px-2 py-0.5 text-[11px] font-medium border ${
                                   cat.status === 'active'
-                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                    : 'border-amber-200 bg-amber-50 text-amber-700'
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                    : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                                 }`}
                               >
                                 {cat.status === 'active' ? 'Actif' : 'Brouillon'}
@@ -1408,7 +1455,7 @@ const AdminDashboard = ({
                                     setEditingCatalog(cat);
                                     setCatalogModalOpen(true);
                                   }}
-                                  className="p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60 rounded"
+                                  className="p-1.5 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-800 rounded"
                                   title="Modifier"
                                 >
                                   <Edit3 size={14} />
@@ -1418,7 +1465,7 @@ const AdminDashboard = ({
                                     await deleteCatalog(cat.id);
                                     onNotify(`Catalogue "${cat.name}" supprimé.`);
                                   }}
-                                  className="p-1.5 text-neutral-500 hover:text-red-600 hover:bg-red-50 rounded"
+                                  className="p-1.5 text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 rounded"
                                   title="Supprimer"
                                 >
                                   <Trash2 size={14} />
@@ -1437,9 +1484,9 @@ const AdminDashboard = ({
 
           {/* ==================== ORDERS ==================== */}
           {activeTab === 'orders' && (
-            <div className="bg-white border border-neutral-200">
-              <div className="p-4 border-b border-neutral-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-1 bg-neutral-100 p-1 rounded-md">
+            <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800">
+              <div className="p-4 border-b border-neutral-200 dark:border-neutral-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-1 bg-neutral-100 dark:bg-neutral-900 p-1 rounded-md">
                   {(
                     [
                       { id: 'all', label: 'Toutes' },
@@ -1456,8 +1503,8 @@ const AdminDashboard = ({
                       onClick={() => setOrderFilter(tab.id)}
                       className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
                         orderFilter === tab.id
-                          ? 'bg-white text-neutral-900 shadow-xs'
-                          : 'text-neutral-600 hover:text-neutral-900'
+                          ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-xs'
+                          : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
                       }`}
                     >
                       {tab.label}
@@ -1476,7 +1523,7 @@ const AdminDashboard = ({
                       value={orderSearch}
                       onChange={(e) => setOrderSearch(e.target.value)}
                       placeholder="N° commande ou client..."
-                      className="border border-neutral-300 rounded-md pl-8 pr-3 py-1.5 text-xs w-52 focus:outline-none focus:border-neutral-900"
+                      className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 rounded-md pl-8 pr-3 py-1.5 text-xs w-52 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                     />
                   </div>
                   <button
@@ -1484,7 +1531,7 @@ const AdminDashboard = ({
                       setEditingOrder(null);
                       setOrderModalOpen(true);
                     }}
-                    className="px-3.5 py-1.5 bg-neutral-900 text-white text-xs font-medium rounded-md hover:bg-neutral-800 inline-flex items-center gap-1.5 whitespace-nowrap"
+                    className="px-3.5 py-1.5 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 text-xs font-medium rounded-md hover:bg-neutral-800 dark:hover:bg-[#E5C158] inline-flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <Plus size={14} />
                     Créer commande
@@ -1494,7 +1541,7 @@ const AdminDashboard = ({
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-500">
+                  <thead className="bg-neutral-50 dark:bg-neutral-900/80 border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
                     <tr>
                       <th className="py-3 px-4 font-medium">Commande</th>
                       <th className="py-3 px-4 font-medium">Client</th>
@@ -1505,24 +1552,28 @@ const AdminDashboard = ({
                       <th className="py-3 px-4 font-medium text-right">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-200">
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                     {filteredOrders.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-10 text-center text-neutral-500">
+                        <td colSpan={7} className="py-10 text-center text-neutral-500 dark:text-neutral-400">
                           Aucune commande trouvée.
                         </td>
                       </tr>
                     ) : (
                       filteredOrders.map((order) => (
-                        <tr key={order.id} className="hover:bg-neutral-50">
-                          <td className="py-3 px-4 font-mono font-medium">{order.orderNumber}</td>
+                        <tr key={order.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors">
+                          <td className="py-3 px-4 font-mono font-medium text-neutral-900 dark:text-neutral-100">
+                            {order.orderNumber}
+                          </td>
                           <td className="py-3 px-4">
-                            <div className="font-medium text-neutral-900">{order.customerName}</div>
-                            <div className="text-[11px] text-neutral-500">
+                            <div className="font-medium text-neutral-900 dark:text-neutral-100">
+                              {order.customerName}
+                            </div>
+                            <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
                               {order.customerPhone}
                             </div>
                           </td>
-                          <td className="py-3 px-4 uppercase text-neutral-600">
+                          <td className="py-3 px-4 uppercase text-neutral-600 dark:text-neutral-300">
                             {order.paymentMethod} ·{' '}
                             <span className="font-medium">
                               {order.paymentStatus === 'paid'
@@ -1541,10 +1592,10 @@ const AdminDashboard = ({
                               {ORDER_STATUS_LABELS[order.status].label}
                             </span>
                           </td>
-                          <td className="py-3 px-4 text-right tabular-nums">
+                          <td className="py-3 px-4 text-right tabular-nums text-neutral-800 dark:text-neutral-200">
                             {order.items.reduce((acc, i) => acc + i.quantity, 0)}
                           </td>
-                          <td className="py-3 px-4 text-right tabular-nums font-semibold">
+                          <td className="py-3 px-4 text-right tabular-nums font-semibold text-neutral-900 dark:text-neutral-100">
                             {formatPrice(order.totalAmount)}
                           </td>
                           <td className="py-3 px-4 text-right">
@@ -1553,7 +1604,7 @@ const AdminDashboard = ({
                                 setEditingOrder(order);
                                 setOrderModalOpen(true);
                               }}
-                              className="px-3 py-1 border border-neutral-300 rounded text-[11px] font-medium hover:bg-neutral-100"
+                              className="px-3 py-1 border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 rounded text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
                             >
                               Gérer
                             </button>
@@ -1569,9 +1620,9 @@ const AdminDashboard = ({
 
           {/* ==================== USERS ==================== */}
           {activeTab === 'users' && (
-            <div className="bg-white border border-neutral-200">
-              <div className="p-4 border-b border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-1 bg-neutral-100 p-1 rounded-md">
+            <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800">
+              <div className="p-4 border-b border-neutral-200 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-900 p-1 rounded-md">
                   {(
                     [
                       { id: 'all', label: `Tous (${users.length})` },
@@ -1590,8 +1641,8 @@ const AdminDashboard = ({
                       onClick={() => setUserRoleFilter(tab.id)}
                       className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
                         userRoleFilter === tab.id
-                          ? 'bg-white text-neutral-900 shadow-xs'
-                          : 'text-neutral-600 hover:text-neutral-900'
+                          ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-xs'
+                          : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
                       }`}
                     >
                       {tab.label}
@@ -1609,14 +1660,14 @@ const AdminDashboard = ({
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Rechercher un utilisateur..."
-                    className="border border-neutral-300 rounded-md pl-8 pr-3 py-1.5 text-xs w-60 focus:outline-none focus:border-neutral-900"
+                    className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 rounded-md pl-8 pr-3 py-1.5 text-xs w-60 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                   />
                 </div>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-500">
+                  <thead className="bg-neutral-50 dark:bg-neutral-900/80 border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
                     <tr>
                       <th className="py-3 px-4 font-medium">Utilisateur</th>
                       <th className="py-3 px-4 font-medium">Email</th>
@@ -1625,26 +1676,28 @@ const AdminDashboard = ({
                       <th className="py-3 px-4 font-medium text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-200">
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                     {filteredUsers.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="py-10 text-center text-neutral-500">
+                        <td colSpan={5} className="py-10 text-center text-neutral-500 dark:text-neutral-400">
                           Aucun utilisateur enregistré pour le moment.
                         </td>
                       </tr>
                     ) : (
                       filteredUsers.map((u) => (
-                        <tr key={u.uid} className="hover:bg-neutral-50">
-                          <td className="py-3 px-4 font-medium text-neutral-900">
+                        <tr key={u.uid} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors">
+                          <td className="py-3 px-4 font-medium text-neutral-900 dark:text-neutral-100">
                             {u.displayName}
                           </td>
-                          <td className="py-3 px-4 text-neutral-600">{u.email}</td>
+                          <td className="py-3 px-4 text-neutral-600 dark:text-neutral-300">
+                            {u.email}
+                          </td>
                           <td className="py-3 px-4">
                             <span
                               className={`px-2 py-0.5 text-[11px] font-medium border ${
                                 u.role === 'admin'
-                                  ? 'border-neutral-900 bg-neutral-900 text-white'
-                                  : 'border-neutral-200 bg-neutral-50 text-neutral-700'
+                                  ? 'border-neutral-900 bg-neutral-900 text-white dark:border-[#D4AF37] dark:bg-[#D4AF37] dark:text-neutral-950'
+                                  : 'border-neutral-200 bg-neutral-50 text-neutral-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
                               }`}
                             >
                               {u.role === 'admin' ? 'Administrateur' : 'Client'}
@@ -1654,8 +1707,8 @@ const AdminDashboard = ({
                             <span
                               className={`px-2 py-0.5 text-[11px] font-medium border ${
                                 u.status === 'active'
-                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                  : 'border-red-200 bg-red-50 text-red-700'
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                  : 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300'
                               }`}
                             >
                               {u.status === 'active' ? 'Actif' : 'Suspendu'}
@@ -1669,7 +1722,7 @@ const AdminDashboard = ({
                                   await updateUserByAdmin(u.uid, { role: nextRole }, u.email);
                                   onNotify(`${u.displayName} est maintenant ${nextRole}.`);
                                 }}
-                                className="px-2.5 py-1 border border-neutral-300 rounded text-[11px] font-medium hover:bg-neutral-100"
+                                className="px-2.5 py-1 border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 rounded text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
                               >
                                 {u.role === 'admin' ? 'Passer Client' : 'Nommer Admin'}
                               </button>
@@ -1680,7 +1733,7 @@ const AdminDashboard = ({
                                   await updateUserByAdmin(u.uid, { status: nextStatus });
                                   onNotify(`Statut de ${u.displayName} mis à jour.`);
                                 }}
-                                className="px-2.5 py-1 border border-neutral-300 rounded text-[11px] font-medium hover:bg-neutral-100"
+                                className="px-2.5 py-1 border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 rounded text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
                               >
                                 {u.status === 'active' ? 'Suspendre' : 'Réactiver'}
                               </button>
@@ -1697,11 +1750,13 @@ const AdminDashboard = ({
 
           {/* ==================== CARTS ==================== */}
           {activeTab === 'carts' && (
-            <div className="bg-white border border-neutral-200">
-              <div className="p-4 border-b border-neutral-200 flex justify-between items-center">
+            <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800">
+              <div className="p-4 border-b border-neutral-200 dark:border-neutral-800 flex justify-between items-center">
                 <div>
-                  <h2 className="text-sm font-semibold">Paniers clients synchronisés</h2>
-                  <p className="text-xs text-neutral-500">
+                  <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                    Paniers clients synchronisés
+                  </h2>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
                     Suivez les paniers actifs, convertis ou abandonnés par les clients connectés.
                   </p>
                 </div>
@@ -1709,7 +1764,7 @@ const AdminDashboard = ({
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-500">
+                  <thead className="bg-neutral-50 dark:bg-neutral-900/80 border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
                     <tr>
                       <th className="py-3 px-4 font-medium">Client</th>
                       <th className="py-3 px-4 font-medium">Articles</th>
@@ -1718,29 +1773,29 @@ const AdminDashboard = ({
                       <th className="py-3 px-4 font-medium text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-200">
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                     {carts.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="py-10 text-center text-neutral-500">
+                        <td colSpan={5} className="py-10 text-center text-neutral-500 dark:text-neutral-400">
                           Aucun panier client synchronisé pour le moment.
                         </td>
                       </tr>
                     ) : (
                       carts.map((cart) => (
-                        <tr key={cart.id} className="hover:bg-neutral-50">
+                        <tr key={cart.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors">
                           <td className="py-3 px-4">
-                            <div className="font-medium text-neutral-900">
+                            <div className="font-medium text-neutral-900 dark:text-neutral-100">
                               {cart.userName || 'Client'}
                             </div>
-                            <div className="text-[11px] text-neutral-500">
+                            <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
                               {cart.userEmail || cart.userId}
                             </div>
                           </td>
                           <td className="py-3 px-4">
-                            <div className="text-neutral-800 tabular-nums">
+                            <div className="text-neutral-800 dark:text-neutral-200 tabular-nums">
                               {cart.itemCount} article(s)
                             </div>
-                            <div className="text-[11px] text-neutral-500 truncate max-w-xs">
+                            <div className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate max-w-xs">
                               {cart.items.map((i) => `${i.name} (x${i.quantity})`).join(', ') ||
                                 'Panier vidé'}
                             </div>
@@ -1749,10 +1804,10 @@ const AdminDashboard = ({
                             <span
                               className={`px-2 py-0.5 text-[11px] font-medium border ${
                                 cart.status === 'active'
-                                  ? 'border-blue-200 bg-blue-50 text-blue-700'
+                                  ? 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
                                   : cart.status === 'converted'
-                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                  : 'border-amber-200 bg-amber-50 text-amber-700'
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                  : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                               }`}
                             >
                               {cart.status === 'active'
@@ -1762,7 +1817,7 @@ const AdminDashboard = ({
                                 : 'Abandonné'}
                             </span>
                           </td>
-                          <td className="py-3 px-4 text-right tabular-nums font-semibold">
+                          <td className="py-3 px-4 text-right tabular-nums font-semibold text-neutral-900 dark:text-neutral-100">
                             {formatPrice(cart.totalAmount)}
                           </td>
                           <td className="py-3 px-4 text-right">
@@ -1773,7 +1828,7 @@ const AdminDashboard = ({
                                     await updateCartStatusByAdmin(cart.id, 'abandoned');
                                     onNotify('Panier marqué comme abandonné.');
                                   }}
-                                  className="px-2.5 py-1 border border-neutral-300 rounded text-[11px] font-medium hover:bg-neutral-100"
+                                  className="px-2.5 py-1 border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 rounded text-[11px] font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800"
                                 >
                                   Marquer abandonné
                                 </button>
@@ -1783,7 +1838,7 @@ const AdminDashboard = ({
                                   await deleteCartByAdmin(cart.id);
                                   onNotify('Panier supprimé.');
                                 }}
-                                className="p-1.5 text-neutral-500 hover:text-red-600 hover:bg-red-50 rounded"
+                                className="p-1.5 text-neutral-500 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 rounded"
                                 title="Supprimer le panier"
                               >
                                 <Trash2 size={14} />
@@ -1804,18 +1859,20 @@ const AdminDashboard = ({
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <form
                 onSubmit={handleSaveSettings}
-                className="lg:col-span-2 bg-white border border-neutral-200 p-6 space-y-5 text-sm"
+                className="lg:col-span-2 bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-6 space-y-5 text-sm"
               >
                 <div>
-                  <h2 className="text-base font-semibold">Informations de la boutique</h2>
-                  <p className="text-xs text-neutral-500">
+                  <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                    Informations de la boutique
+                  </h2>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
                     Ces informations apparaissent dans la barre supérieure et le pied de page.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                    <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                       Nom de la boutique
                     </label>
                     <input
@@ -1824,11 +1881,11 @@ const AdminDashboard = ({
                       onChange={(e) =>
                         setStoreSettings((prev) => ({ ...prev, name: e.target.value }))
                       }
-                      className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm"
+                      className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                    <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                       Slogan
                     </label>
                     <input
@@ -1837,14 +1894,14 @@ const AdminDashboard = ({
                       onChange={(e) =>
                         setStoreSettings((prev) => ({ ...prev, tagline: e.target.value }))
                       }
-                      className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm"
+                      className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                    <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                       Téléphone
                     </label>
                     <input
@@ -1853,11 +1910,11 @@ const AdminDashboard = ({
                       onChange={(e) =>
                         setStoreSettings((prev) => ({ ...prev, phone: e.target.value }))
                       }
-                      className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm"
+                      className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                    <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                       Email support
                     </label>
                     <input
@@ -1866,14 +1923,14 @@ const AdminDashboard = ({
                       onChange={(e) =>
                         setStoreSettings((prev) => ({ ...prev, email: e.target.value }))
                       }
-                      className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm"
+                      className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                    <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                       Horaires d’ouverture
                     </label>
                     <input
@@ -1882,11 +1939,11 @@ const AdminDashboard = ({
                       onChange={(e) =>
                         setStoreSettings((prev) => ({ ...prev, hours: e.target.value }))
                       }
-                      className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm"
+                      className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                    <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                       Ville / Pays
                     </label>
                     <input
@@ -1895,14 +1952,14 @@ const AdminDashboard = ({
                       onChange={(e) =>
                         setStoreSettings((prev) => ({ ...prev, location: e.target.value }))
                       }
-                      className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm"
+                      className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                    <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                       Seuil livraison gratuite (FCFA, 0 = désactivé)
                     </label>
                     <input
@@ -1915,11 +1972,11 @@ const AdminDashboard = ({
                           freeShippingThreshold: Math.max(0, Number(e.target.value) || 0),
                         }))
                       }
-                      className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm tabular-nums"
+                      className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-neutral-700 mb-1">
+                    <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                       Marge nette estimée CEO (%)
                     </label>
                     <input
@@ -1936,36 +1993,81 @@ const AdminDashboard = ({
                           ),
                         }))
                       }
-                      className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm tabular-nums"
+                      className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                     />
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-neutral-200 flex justify-end">
+                <div className="pt-3 border-t border-neutral-200 dark:border-neutral-800 flex justify-end">
                   <button
                     type="submit"
                     disabled={savingSettings}
-                    className="px-5 py-2.5 bg-neutral-900 text-white text-xs font-medium rounded-md hover:bg-neutral-800 disabled:opacity-50"
+                    className="px-5 py-2.5 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 text-xs font-medium rounded-md hover:bg-neutral-800 dark:hover:bg-[#E5C158] disabled:opacity-50"
                   >
                     {savingSettings ? 'Enregistrement...' : 'Enregistrer les paramètres'}
                   </button>
                 </div>
               </form>
 
-              <div className="bg-white border border-neutral-200 p-6 space-y-4 h-fit">
-                <h3 className="text-sm font-semibold">Synchronisation catalogue</h3>
-                <p className="text-xs text-neutral-600 leading-relaxed">
-                  Réimportez les 21 articles et 4 catalogues initiaux d’ArtéNova Shop dans Firestore
-                  si besoin.
-                </p>
-                <button
-                  onClick={handleSeedCatalog}
-                  disabled={seeding}
-                  className="w-full px-4 py-2.5 border border-neutral-300 text-neutral-800 text-xs font-medium rounded-md hover:bg-neutral-50 inline-flex items-center justify-center gap-2"
-                >
-                  <Database size={14} />
-                  {seeding ? 'Synchronisation...' : 'Synchroniser le catalogue initial'}
-                </button>
+              <div className="space-y-6 h-fit">
+                <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-6 space-y-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                      Apparence globale
+                    </h3>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+                      Choisissez le thème appliqué à la boutique et à la console d’administration.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (theme !== 'light') onToggleTheme();
+                      }}
+                      className={`px-3 py-2.5 rounded-md border text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors ${
+                        theme === 'light'
+                          ? 'bg-neutral-900 text-white border-neutral-900'
+                          : 'border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800'
+                      }`}
+                    >
+                      <Sun size={14} />
+                      Clair
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (theme !== 'dark') onToggleTheme();
+                      }}
+                      className={`px-3 py-2.5 rounded-md border text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors ${
+                        theme === 'dark'
+                          ? 'bg-[#D4AF37] text-neutral-950 border-[#D4AF37]'
+                          : 'border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800'
+                      }`}
+                    >
+                      <Moon size={14} />
+                      Sombre
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-6 space-y-4">
+                  <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                    Synchronisation catalogue
+                  </h3>
+                  <p className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">
+                    Réimportez les 21 articles et 4 catalogues initiaux d’ArtéNova Shop dans Firestore
+                    si besoin.
+                  </p>
+                  <button
+                    onClick={handleSeedCatalog}
+                    disabled={seeding}
+                    className="w-full px-4 py-2.5 border border-neutral-300 dark:border-neutral-700 text-neutral-800 dark:text-neutral-100 text-xs font-medium rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800 inline-flex items-center justify-center gap-2"
+                  >
+                    <Database size={14} />
+                    {seeding ? 'Synchronisation...' : 'Synchroniser le catalogue initial'}
+                  </button>
+                </div>
               </div>
             </div>
           )}

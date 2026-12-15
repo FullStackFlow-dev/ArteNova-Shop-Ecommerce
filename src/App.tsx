@@ -16,6 +16,15 @@ import {
   timestampToIso,
 } from './services/storeService';
 import { applySeoGeoToDocument, trackAnalyticsEvent } from './services/analyticsService';
+import {
+  LOCAL_STORE_EVENT,
+  getLocalCatalogs,
+  getLocalProducts,
+  getLocalSeoGeoConfig,
+  getLocalStoreSettings,
+  hasLocalCatalogsOverride,
+  hasLocalProductsOverride,
+} from './services/localAdminStore';
 import Navbar from './components/Navbar';
 import ProductCard from './components/ProductCard';
 import CartDrawer from './components/CartDrawer';
@@ -27,13 +36,22 @@ import ServicesSection from './components/ServicesSection';
 import DealsSection from './components/DealsSection';
 import InfoModal, { InfoModalType } from './components/InfoModal';
 import Toast from './components/Toast';
+import PaymentBadges from './components/PaymentBadges';
 import AdminDashboard from './components/admin/AdminDashboard';
 import AdminLockModal from './components/admin/AdminLockModal';
 
 const CART_STORAGE_KEY = 'artenova_cart_v1';
 const WISHLIST_STORAGE_KEY = 'artenova_wishlist_v1';
+const THEME_STORAGE_KEY = 'artenova_theme_v1';
 
 export default function App() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
   const [isPasscodeUnlocked, setIsPasscodeUnlocked] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<'storefront' | 'admin'>('storefront');
   const [isLockModalOpen, setIsLockModalOpen] = useState(false);
@@ -102,8 +120,26 @@ export default function App() {
     return unsubscribe;
   }, []);
 
-  // Live Public Storefront Products Listener
+  // Live Public Storefront Products Listener + Passcode Local Overrides
   useEffect(() => {
+    const applyLocalStoreOverrides = () => {
+      if (hasLocalProductsOverride()) {
+        const localActive = getLocalProducts().filter((p) => p.status === 'active');
+        setLiveProducts(localActive);
+      }
+      if (hasLocalCatalogsOverride()) {
+        setLiveCatalogs(getLocalCatalogs().filter((c) => c.status === 'active'));
+      }
+      const localSettings = getLocalStoreSettings();
+      if (localSettings) setStoreSettings(localSettings);
+
+      const localSeo = getLocalSeoGeoConfig();
+      if (localSeo) setSeoGeoConfig(localSeo);
+    };
+
+    applyLocalStoreOverrides();
+    window.addEventListener(LOCAL_STORE_EVENT, applyLocalStoreOverrides);
+
     const productsQuery = query(
       collection(db, 'products'),
       where('status', '==', 'active'),
@@ -112,6 +148,10 @@ export default function App() {
     const unsubProducts = onSnapshot(
       productsQuery,
       (snap) => {
+        if (hasLocalProductsOverride()) {
+          setLiveProducts(getLocalProducts().filter((p) => p.status === 'active'));
+          return;
+        }
         if (snap.empty) {
           setLiveProducts(null);
           return;
@@ -227,12 +267,29 @@ export default function App() {
     );
 
     return () => {
+      window.removeEventListener(LOCAL_STORE_EVENT, applyLocalStoreOverrides);
       unsubProducts();
       unsubCatalogs();
       unsubSettings();
       unsubSeoGeo();
     };
   }, []);
+
+  // Sync global Light / Dark theme to <html> and localStorage
+  useEffect(() => {
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.style.colorScheme = theme;
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   // Secret Keyboard Shortcut for Camouflaged Admin Gate (Ctrl+Shift+A / Ctrl+Shift+L or Cmd+Shift+A / Cmd+Shift+L)
   useEffect(() => {
@@ -242,7 +299,8 @@ export default function App() {
       // Ignore
     }
     const handleKeyDown = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase();
+      const key = typeof e.key === 'string' ? e.key.toLowerCase() : '';
+      if (!key) return;
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && (key === 'a' || key === 'l')) {
         e.preventDefault();
         if (viewMode === 'storefront') {
@@ -472,14 +530,14 @@ export default function App() {
     setIsLockModalOpen(true);
   };
 
-  // ==================== ADMIN VIEW (LOCKED & CAMOUFLAGED) ====================
+  // ==================== ADMIN VIEW (LOCKED & CAMOUFLAGED — PASSCODE ONLY) ====================
   if (viewMode === 'admin' && isPasscodeUnlocked) {
     return (
       <>
         <AdminDashboard
-          user={user}
-          authReady={authReady}
           isAdmin={isAdmin}
+          theme={theme}
+          onToggleTheme={toggleTheme}
           onExitAdmin={handleLockAdmin}
           onLockAdmin={handleLockAdmin}
           onNotify={showNotification}
@@ -491,13 +549,15 @@ export default function App() {
 
   // ==================== STOREFRONT VIEW ====================
   return (
-    <div className="min-h-screen flex flex-col bg-off-white selection:bg-gold selection:text-white">
+    <div className="min-h-screen flex flex-col bg-off-white dark:bg-[#0F0F0F] text-charcoal dark:text-off-white selection:bg-gold selection:text-white transition-colors duration-200">
       <Navbar
         cartCount={totalItems}
         wishlistCount={wishlist.length}
         showWishlistOnly={showWishlistOnly}
         user={user}
         storeSettings={storeSettings}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onSignIn={async () => {
           try {
             await signInWithGoogleAndSyncProfile();
@@ -539,7 +599,7 @@ export default function App() {
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"
                 />
-                <div className="absolute inset-0 bg-off-white/60 md:bg-off-white/20" />
+                <div className="absolute inset-0 bg-off-white/60 md:bg-off-white/20 dark:bg-[#0F0F0F]/80 md:dark:bg-[#0F0F0F]/45" />
               </motion.div>
             </div>
 
@@ -558,14 +618,14 @@ export default function App() {
                     <br />
                     <span className="italic ml-8 md:ml-12">Nova</span>
                   </h1>
-                  <p className="text-lg md:text-xl text-charcoal/80 mb-10 font-light leading-relaxed max-w-md">
+                  <p className="text-lg md:text-xl text-charcoal/80 dark:text-off-white/85 mb-10 font-light leading-relaxed max-w-md">
                     Découvrez notre sélection de créations de mode de qualité supérieure. Chaque
                     pièce est pensée avec exigence pour incarner l’excellence et l’intemporalité.
                   </p>
                   <div className="flex flex-wrap gap-4">
                     <button
                       onClick={() => scrollToSection('shop-grid')}
-                      className="bg-charcoal text-off-white px-10 py-5 text-sm font-bold tracking-[0.2em] uppercase hover:bg-gold transition-all duration-300 flex items-center gap-4 group"
+                      className="bg-charcoal text-off-white dark:bg-off-white dark:text-charcoal px-10 py-5 text-sm font-bold tracking-[0.2em] uppercase hover:bg-gold hover:text-white dark:hover:bg-gold dark:hover:text-charcoal transition-all duration-300 flex items-center gap-4 group"
                     >
                       Acheter maintenant
                       <ArrowRight
@@ -575,7 +635,7 @@ export default function App() {
                     </button>
                     <button
                       onClick={() => scrollToSection('about')}
-                      className="bg-white/85 backdrop-blur-sm border border-charcoal/20 text-charcoal px-8 py-5 text-sm font-bold tracking-[0.2em] uppercase hover:border-gold hover:text-gold transition-all duration-300"
+                      className="bg-white/85 dark:bg-[#181818]/85 backdrop-blur-sm border border-charcoal/20 dark:border-white/20 text-charcoal dark:text-off-white px-8 py-5 text-sm font-bold tracking-[0.2em] uppercase hover:border-gold hover:text-gold dark:hover:border-gold dark:hover:text-gold transition-all duration-300"
                     >
                       En savoir plus
                     </button>
@@ -584,7 +644,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="absolute bottom-12 left-6 hidden md:flex items-center gap-12 vertical-text text-[10px] tracking-[0.3em] font-bold opacity-30">
+            <div className="absolute bottom-12 left-6 hidden md:flex items-center gap-12 vertical-text text-[10px] tracking-[0.3em] font-bold opacity-30 dark:opacity-50">
               <span>{storeSettings.location || STORE_INFO.location}</span>
               <span>Qualité Premium</span>
               <span>2026</span>
@@ -616,7 +676,7 @@ export default function App() {
                   Voir toute la boutique
                 </button>
               )}
-              <p className="text-sm font-medium text-charcoal/40 uppercase tracking-widest tabular-nums">
+              <p className="text-sm font-medium text-charcoal/40 dark:text-off-white/55 uppercase tracking-widest tabular-nums">
                 {filteredProducts.length} Produits
               </p>
             </div>
@@ -629,8 +689,8 @@ export default function App() {
                 onClick={() => setActiveCatalogId('all')}
                 className={`px-4 py-2 text-[10px] font-bold uppercase tracking-[0.2em] border transition-colors ${
                   activeCatalogId === 'all'
-                    ? 'bg-charcoal text-white border-charcoal'
-                    : 'bg-white text-charcoal/70 border-charcoal/15 hover:border-gold'
+                    ? 'bg-charcoal text-white border-charcoal dark:bg-gold dark:text-charcoal dark:border-gold'
+                    : 'bg-white dark:bg-[#181818] text-charcoal/70 dark:text-off-white/75 border-charcoal/15 dark:border-white/15 hover:border-gold'
                 }`}
               >
                 Tous les catalogues
@@ -641,8 +701,8 @@ export default function App() {
                   onClick={() => setActiveCatalogId(cat.id)}
                   className={`px-4 py-2 text-[10px] font-bold uppercase tracking-[0.2em] border transition-colors ${
                     activeCatalogId === cat.id
-                      ? 'bg-charcoal text-white border-charcoal'
-                      : 'bg-white text-charcoal/70 border-charcoal/15 hover:border-gold'
+                      ? 'bg-charcoal text-white border-charcoal dark:bg-gold dark:text-charcoal dark:border-gold'
+                      : 'bg-white dark:bg-[#181818] text-charcoal/70 dark:text-off-white/75 border-charcoal/15 dark:border-white/15 hover:border-gold'
                   }`}
                 >
                   {cat.name}
@@ -675,8 +735,8 @@ export default function App() {
               ))}
             </div>
           ) : (
-            <div className="py-32 text-center border-2 border-dashed border-charcoal/10 rounded-xl">
-              <p className="font-serif text-2xl italic text-charcoal/40 mb-6">
+            <div className="py-32 text-center border-2 border-dashed border-charcoal/10 dark:border-white/15 rounded-xl">
+              <p className="font-serif text-2xl italic text-charcoal/40 dark:text-off-white/55 mb-6">
                 {showWishlistOnly
                   ? 'Votre liste de favoris est vide.'
                   : 'Aucun produit trouvé pour votre recherche.'}
@@ -727,7 +787,7 @@ export default function App() {
         {isDefaultView && <BlogSection posts={BLOG_POSTS} />}
 
         {/* Newsletter / CTA Section */}
-        <section className="bg-charcoal py-28 overflow-hidden relative">
+        <section className="bg-charcoal dark:bg-[#141414] dark:border-y dark:border-white/10 py-28 overflow-hidden relative">
           <div className="container mx-auto px-6 relative z-10 text-center">
             <h2 className="font-serif text-4xl md:text-6xl text-off-white mb-6">
               Abonnez-vous à notre Newsletter
@@ -766,69 +826,76 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer id="contact" className="bg-white border-t border-charcoal/10 pt-20 pb-12">
+      <footer
+        id="contact"
+        className="bg-white dark:bg-[#141414] border-t border-charcoal/10 dark:border-white/10 pt-10 pb-6 transition-colors duration-200"
+      >
         <div className="container mx-auto px-6">
           {/* Contact Banner */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-16 mb-16 border-b border-charcoal/10">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pb-8 mb-8 border-b border-charcoal/10 dark:border-white/10">
             <a
               href={`tel:${storeSettings.phone.replace(/[^+\d]/g, '')}`}
-              className="flex items-center gap-4 p-5 bg-off-white hover:border-gold border border-transparent transition-colors"
+              className="flex items-center gap-4 p-4 bg-off-white dark:bg-[#1D1D1D] hover:border-gold border border-transparent transition-colors"
             >
-              <Phone size={20} className="text-gold flex-shrink-0" />
+              <Phone size={18} className="text-gold flex-shrink-0" />
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-widest text-charcoal/50">
+                <div className="text-[10px] font-bold uppercase tracking-widest text-charcoal/50 dark:text-off-white/55">
                   Appelez-nous
                 </div>
-                <div className="font-medium text-sm text-charcoal">{storeSettings.phone}</div>
+                <div className="font-medium text-sm text-charcoal dark:text-off-white">
+                  {storeSettings.phone}
+                </div>
               </div>
             </a>
 
             <a
               href={`mailto:${storeSettings.email}`}
-              className="flex items-center gap-4 p-5 bg-off-white hover:border-gold border border-transparent transition-colors"
+              className="flex items-center gap-4 p-4 bg-off-white dark:bg-[#1D1D1D] hover:border-gold border border-transparent transition-colors"
             >
-              <Mail size={20} className="text-gold flex-shrink-0" />
+              <Mail size={18} className="text-gold flex-shrink-0" />
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-widest text-charcoal/50">
+                <div className="text-[10px] font-bold uppercase tracking-widest text-charcoal/50 dark:text-off-white/55">
                   E-mail
                 </div>
-                <div className="font-medium text-sm text-charcoal">{storeSettings.email}</div>
+                <div className="font-medium text-sm text-charcoal dark:text-off-white">
+                  {storeSettings.email}
+                </div>
               </div>
             </a>
 
-            <div className="flex items-center gap-4 p-5 bg-off-white border border-transparent">
-              <Clock size={20} className="text-gold flex-shrink-0" />
+            <div className="flex items-center gap-4 p-4 bg-off-white dark:bg-[#1D1D1D] border border-transparent">
+              <Clock size={18} className="text-gold flex-shrink-0" />
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-widest text-charcoal/50">
+                <div className="text-[10px] font-bold uppercase tracking-widest text-charcoal/50 dark:text-off-white/55">
                   Horaires d’ouverture
                 </div>
-                <div className="font-medium text-sm text-charcoal">
+                <div className="font-medium text-sm text-charcoal dark:text-off-white">
                   {storeSettings.hours || STORE_INFO.hours}
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-16 mb-20">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 lg:gap-10 mb-6">
             <div className="md:col-span-1">
-              <div className="flex items-center gap-3 mb-8">
-                <div className="w-10 h-10 border-2 border-charcoal rounded-sm flex items-center justify-center">
-                  <span className="font-serif text-xl font-light">A</span>
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-9 h-9 border-2 border-charcoal dark:border-off-white rounded-sm flex items-center justify-center">
+                  <span className="font-serif text-lg font-light">A</span>
                 </div>
                 <div className="flex flex-col -space-y-1">
-                  <span className="font-serif text-2xl font-bold uppercase tracking-wider">
+                  <span className="font-serif text-xl font-bold uppercase tracking-wider">
                     ArtéNova
                   </span>
                   <button
                     type="button"
                     onClick={handleOpenLockedAdminGate}
-                    className="font-sans text-[9px] tracking-[0.35em] font-semibold uppercase text-charcoal/55 text-left cursor-default select-none focus:outline-none"
+                    className="font-sans text-[9px] tracking-[0.35em] font-semibold uppercase text-charcoal/55 dark:text-off-white/60 text-left cursor-default select-none focus:outline-none"
                   >
                     Shop
                   </button>
                 </div>
               </div>
-              <p className="text-charcoal/55 leading-relaxed font-light mb-8">
+              <p className="text-sm text-charcoal/60 dark:text-off-white/65 leading-relaxed font-light mb-4">
                 ArtéNova{' '}
                 <button
                   type="button"
@@ -840,34 +907,34 @@ export default function App() {
                 est votre boutique en ligne dédiée aux créations de mode de qualité. Nous valorisons
                 la culture africaine et l’excellence.
               </p>
-              <div className="flex gap-6 text-charcoal/40">
+              <div className="flex gap-5 text-charcoal/45 dark:text-off-white/55">
                 <button
                   onClick={() => setInfoModal('contact')}
                   aria-label="Instagram"
                   className="hover:text-gold transition-colors"
                 >
-                  <Instagram size={20} />
+                  <Instagram size={18} />
                 </button>
                 <button
                   onClick={() => setInfoModal('contact')}
                   aria-label="Facebook"
                   className="hover:text-gold transition-colors"
                 >
-                  <Facebook size={20} />
+                  <Facebook size={18} />
                 </button>
                 <button
                   onClick={() => setInfoModal('contact')}
                   aria-label="Twitter"
                   className="hover:text-gold transition-colors"
                 >
-                  <Twitter size={20} />
+                  <Twitter size={18} />
                 </button>
               </div>
             </div>
 
             <div>
-              <h4 className="font-bold text-[10px] tracking-[0.3em] uppercase mb-8">Boutique</h4>
-              <ul className="flex flex-col gap-4 text-sm font-medium text-charcoal/60">
+              <h4 className="font-bold text-[10px] tracking-[0.3em] uppercase mb-3.5">Boutique</h4>
+              <ul className="flex flex-col gap-2.5 text-sm font-medium text-charcoal/65 dark:text-off-white/70">
                 <li>
                   <button
                     onClick={() => {
@@ -916,10 +983,10 @@ export default function App() {
             </div>
 
             <div>
-              <h4 className="font-bold text-[10px] tracking-[0.3em] uppercase mb-8">
+              <h4 className="font-bold text-[10px] tracking-[0.3em] uppercase mb-3.5">
                 Informations
               </h4>
-              <ul className="flex flex-col gap-4 text-sm font-medium text-charcoal/60">
+              <ul className="flex flex-col gap-2.5 text-sm font-medium text-charcoal/65 dark:text-off-white/70">
                 <li>
                   <button
                     onClick={() => scrollToSection('about')}
@@ -956,8 +1023,8 @@ export default function App() {
             </div>
 
             <div>
-              <h4 className="font-bold text-[10px] tracking-[0.3em] uppercase mb-8">Aide</h4>
-              <ul className="flex flex-col gap-4 text-sm font-medium text-charcoal/60">
+              <h4 className="font-bold text-[10px] tracking-[0.3em] uppercase mb-3.5">Aide</h4>
+              <ul className="flex flex-col gap-2.5 text-sm font-medium text-charcoal/65 dark:text-off-white/70">
                 <li>
                   <button
                     onClick={() => setInfoModal('faq')}
@@ -994,8 +1061,8 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex flex-col md:flex-row justify-between items-center gap-6 border-t border-charcoal/5 pt-12 text-[9px] md:text-[10px] tracking-[0.2em] font-bold uppercase opacity-50">
-            <p>
+          <div className="flex flex-col lg:flex-row justify-between items-center gap-4 border-t border-charcoal/10 dark:border-white/10 pt-5">
+            <p className="text-[10px] tracking-[0.2em] font-bold uppercase text-charcoal/55 dark:text-off-white/60 text-center lg:text-left">
               © 2026{' '}
               {storeSettings.name.toLowerCase().includes('shop') ? (
                 <>
@@ -1022,16 +1089,7 @@ export default function App() {
               )}
               . {storeSettings.location || STORE_INFO.location}.
             </p>
-            <div className="flex flex-wrap justify-center gap-4 md:gap-8">
-              <span>Visa</span>
-              <span>Mastercard</span>
-              <span>Djamo</span>
-              <span>Wizall</span>
-              <span>Wave</span>
-              <span>Orange Money</span>
-              <span>Ecobank</span>
-              <span>Coris Bank</span>
-            </div>
+            <PaymentBadges />
           </div>
         </div>
       </footer>

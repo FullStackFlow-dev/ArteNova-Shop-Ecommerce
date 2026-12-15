@@ -11,6 +11,8 @@ import {
   X,
   User as UserIcon,
   LogOut,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { Category, StoreSettings } from '../types';
 
@@ -20,6 +22,8 @@ interface NavbarProps {
   showWishlistOnly: boolean;
   user: User | null;
   storeSettings: StoreSettings;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
   onSignIn: () => void;
   onSignOut: () => void;
   onToggleWishlistView: () => void;
@@ -37,6 +41,8 @@ const Navbar = ({
   showWishlistOnly,
   user,
   storeSettings,
+  theme,
+  onToggleTheme,
   onSignIn,
   onSignOut,
   onToggleWishlistView,
@@ -75,9 +81,9 @@ const Navbar = ({
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-off-white/90 backdrop-blur-md border-b border-charcoal/10">
+    <header className="sticky top-0 z-50 bg-off-white/90 dark:bg-[#141414]/90 backdrop-blur-md border-b border-charcoal/10 dark:border-white/10 transition-colors duration-200">
       {/* Top Info Bar */}
-      <div className="bg-charcoal text-off-white/80 text-[10px] tracking-[0.15em] py-2 px-6 hidden md:block">
+      <div className="bg-charcoal dark:bg-[#0A0A0A] text-off-white/80 text-[10px] tracking-[0.15em] py-2 px-6 hidden md:block border-b border-transparent dark:border-white/10">
         <div className="container mx-auto flex justify-between items-center gap-4">
           <div className="flex items-center gap-6">
             <a
@@ -130,7 +136,7 @@ const Navbar = ({
       </div>
 
       {/* Main Navigation */}
-      <nav className="px-6 py-4 flex flex-col lg:flex-row justify-between items-center gap-4 container mx-auto">
+      <nav className="px-6 py-3 flex flex-col lg:flex-row justify-between items-center gap-3 lg:gap-4 container mx-auto">
         <div className="flex items-center justify-between w-full lg:w-auto">
           <button
             onClick={() => {
@@ -140,7 +146,7 @@ const Navbar = ({
             }}
             className="flex items-center gap-3 text-left shrink-0"
           >
-            <div className="relative w-10 h-10 flex items-center justify-center border-2 border-charcoal rounded-sm overflow-hidden">
+            <div className="relative w-10 h-10 flex items-center justify-center border-2 border-charcoal dark:border-off-white rounded-sm overflow-hidden">
               <span className="font-serif text-2xl font-light z-10">A</span>
             </div>
             <div className="flex flex-col -space-y-1">
@@ -156,7 +162,7 @@ const Navbar = ({
           <div className="flex items-center gap-2 lg:hidden">
             <button
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="p-2 hover:bg-charcoal/5 rounded-full transition-colors"
+              className="p-2 hover:bg-charcoal/5 dark:hover:bg-white/10 rounded-full transition-colors"
               aria-label="Menu"
             >
               {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
@@ -168,7 +174,7 @@ const Navbar = ({
         <div
           className={`${
             mobileMenuOpen ? 'flex' : 'hidden lg:flex'
-          } flex-wrap items-center justify-center gap-6 w-full lg:w-auto py-2 lg:py-0`}
+          } flex-wrap items-center justify-center gap-3.5 lg:gap-4 w-full lg:w-auto py-1.5 lg:py-0`}
         >
           {categories.map((cat) => {
             const isActive = activeCategory === cat && !showWishlistOnly;
@@ -176,8 +182,10 @@ const Navbar = ({
               <button
                 key={cat}
                 onClick={() => handleCategoryClick(cat)}
-                className={`text-[10px] font-bold tracking-[0.2em] uppercase transition-all duration-300 relative py-1 whitespace-nowrap shrink-0 ${
-                  isActive ? 'text-gold' : 'text-charcoal/60 hover:text-charcoal'
+                className={`text-[9px] font-semibold tracking-[0.16em] uppercase transition-all duration-300 relative py-1 whitespace-nowrap shrink-0 ${
+                  isActive
+                    ? 'text-gold'
+                    : 'text-charcoal/60 dark:text-off-white/70 hover:text-charcoal dark:hover:text-off-white'
                 }`}
               >
                 {cat}
@@ -186,13 +194,13 @@ const Navbar = ({
             );
           })}
 
-          <span className="hidden lg:inline-block w-[1px] h-3 bg-charcoal/15" />
+          <span className="hidden lg:inline-block w-[1px] h-2.5 bg-charcoal/15 dark:bg-white/15" />
 
           {sectionLinks.map((link) => (
             <button
               key={link.id}
               onClick={() => handleSectionClick(link.id)}
-              className="text-[10px] font-bold tracking-[0.2em] uppercase transition-all duration-300 py-1 whitespace-nowrap shrink-0 text-charcoal/60 hover:text-gold"
+              className="text-[9px] font-semibold tracking-[0.16em] uppercase transition-all duration-300 py-1 whitespace-nowrap shrink-0 text-charcoal/60 dark:text-off-white/70 hover:text-gold dark:hover:text-gold"
             >
               {link.label}
             </button>
@@ -205,32 +213,48 @@ const Navbar = ({
                 if (user) onSignOut();
                 else onSignIn();
               }}
-              className="md:hidden text-[10px] font-bold tracking-[0.2em] uppercase py-1 text-gold"
+              className="md:hidden text-[9px] font-semibold tracking-[0.16em] uppercase py-1 text-gold"
             >
               {user ? 'Déconnexion' : 'Connexion Google'}
             </button>
           )}
         </div>
 
-        {/* Search, Wishlist & Cart */}
-        <div className="flex items-center gap-3 w-full lg:w-auto">
+        {/* Search, Appearance, Wishlist & Cart */}
+        <div className="flex items-center gap-2.5 sm:gap-3 w-full lg:w-auto">
           <div className="relative flex-grow lg:flex-grow-0">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-charcoal/40" />
+            <Search
+              size={14}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-charcoal/40 dark:text-off-white/45"
+            />
             <input
               type="text"
               placeholder="Rechercher..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full lg:w-48 bg-white border border-charcoal/10 rounded-full py-2 pl-9 pr-4 text-xs font-medium focus:outline-none focus:border-gold/50 transition-colors"
+              className="w-full lg:w-44 bg-white dark:bg-[#1E1E1E] border border-charcoal/10 dark:border-white/15 text-charcoal dark:text-off-white placeholder:text-charcoal/40 dark:placeholder:text-off-white/45 rounded-full py-2 pl-9 pr-4 text-xs font-medium focus:outline-none focus:border-gold/60 transition-colors"
             />
           </div>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
+            title={theme === 'dark' ? 'Apparence : Mode clair' : 'Apparence : Mode sombre'}
+            className="px-2.5 py-2 rounded-full border border-charcoal/15 dark:border-white/15 bg-white dark:bg-[#1E1E1E] text-charcoal dark:text-off-white hover:border-gold hover:text-gold dark:hover:border-gold dark:hover:text-gold transition-colors inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider whitespace-nowrap shrink-0"
+          >
+            {theme === 'dark' ? <Sun size={14} className="text-gold" /> : <Moon size={14} />}
+            <span className="hidden sm:inline">{theme === 'dark' ? 'Clair' : 'Sombre'}</span>
+          </button>
 
           <button
             onClick={onToggleWishlistView}
             aria-label="Mes favoris"
             title="Mes favoris"
             className={`relative p-2 rounded-full transition-colors flex-shrink-0 ${
-              showWishlistOnly ? 'bg-gold text-white' : 'hover:bg-charcoal/5 text-charcoal'
+              showWishlistOnly
+                ? 'bg-gold text-white'
+                : 'hover:bg-charcoal/5 dark:hover:bg-white/10 text-charcoal dark:text-off-white'
             }`}
           >
             <Heart size={19} fill={showWishlistOnly ? 'currentColor' : 'none'} />
@@ -248,7 +272,7 @@ const Navbar = ({
           <button
             onClick={onOpenCart}
             aria-label="Ouvrir le panier"
-            className="relative p-2 hover:bg-charcoal/5 rounded-full transition-colors flex-shrink-0"
+            className="relative p-2 hover:bg-charcoal/5 dark:hover:bg-white/10 rounded-full transition-colors flex-shrink-0 text-charcoal dark:text-off-white"
           >
             <ShoppingBag size={20} />
             {cartCount > 0 && (

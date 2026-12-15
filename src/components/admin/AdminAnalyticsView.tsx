@@ -321,18 +321,18 @@ const AdminAnalyticsView = ({
   return (
     <div className="space-y-6">
       {/* Header Toolbar */}
-      <div className="bg-white border border-neutral-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-base font-semibold text-neutral-900">
+          <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
             Analytique Boutique, Trafic en Direct & Cockpit CEO
           </h2>
-          <p className="text-xs text-neutral-500">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
             Suivi temps réel des sessions, tunnel de conversion, rentabilité nette et provenance des visites.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center bg-neutral-100 p-1 rounded-md">
+          <div className="flex items-center bg-neutral-100 dark:bg-neutral-800 p-1 rounded-md">
             {(
               [
                 { id: 'today', label: 'Aujourd’hui' },
@@ -345,8 +345,8 @@ const AdminAnalyticsView = ({
                 onClick={() => setPeriod(opt.id)}
                 className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
                   period === opt.id
-                    ? 'bg-white text-neutral-900 shadow-xs'
-                    : 'text-neutral-600 hover:text-neutral-900'
+                    ? 'bg-white dark:bg-[#111827] text-neutral-900 dark:text-neutral-100 shadow-xs'
+                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
                 }`}
               >
                 {opt.label}
@@ -356,7 +356,7 @@ const AdminAnalyticsView = ({
 
           <button
             onClick={handleExportCsv}
-            className="px-3.5 py-2 border border-neutral-300 bg-white text-neutral-800 text-xs font-medium rounded-md hover:bg-neutral-50 inline-flex items-center gap-1.5"
+            className="px-3.5 py-2 border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 text-xs font-medium rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800 inline-flex items-center gap-1.5"
           >
             <Download size={14} />
             Exporter CSV
@@ -366,54 +366,54 @@ const AdminAnalyticsView = ({
 
       {/* CEO Cockpit KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-neutral-200 p-5">
-          <div className="flex items-center justify-between text-xs text-neutral-500 mb-1">
+        <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-5">
+          <div className="flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400 mb-1">
             <span>Visiteurs actifs en direct</span>
-            <Activity size={14} className="text-emerald-600" />
+            <Activity size={14} className="text-emerald-600 dark:text-emerald-400" />
           </div>
-          <div className="text-2xl font-semibold text-neutral-900 tabular-nums">
+          <div className="text-2xl font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">
             {liveSessions.length}
           </div>
-          <div className="text-[11px] text-neutral-500 mt-1 tabular-nums">
+          <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1 tabular-nums">
             {uniqueSessionsCount} sessions sur la période
           </div>
         </div>
 
-        <div className="bg-white border border-neutral-200 p-5">
-          <div className="flex items-center justify-between text-xs text-neutral-500 mb-1">
+        <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-5">
+          <div className="flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400 mb-1">
             <span>CA & Bénéfice net estimé</span>
-            <TrendingUp size={14} className="text-neutral-700" />
+            <TrendingUp size={14} className="text-neutral-700 dark:text-neutral-300" />
           </div>
-          <div className="text-2xl font-semibold text-neutral-900 tabular-nums">
+          <div className="text-2xl font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">
             {formatPrice(totalRevenue)}
           </div>
-          <div className="text-[11px] text-emerald-700 font-medium mt-1 tabular-nums">
+          <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-1 tabular-nums">
             Marge estimée ({marginPercent}%) : {formatPrice(netProfitEstimate)}
           </div>
         </div>
 
-        <div className="bg-white border border-neutral-200 p-5">
-          <div className="flex items-center justify-between text-xs text-neutral-500 mb-1">
+        <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-5">
+          <div className="flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400 mb-1">
             <span>Panier moyen (AOV) & Conversion</span>
-            <ShoppingBag size={14} className="text-neutral-700" />
+            <ShoppingBag size={14} className="text-neutral-700 dark:text-neutral-300" />
           </div>
-          <div className="text-2xl font-semibold text-neutral-900 tabular-nums">
+          <div className="text-2xl font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">
             {formatPrice(averageOrderValue)}
           </div>
-          <div className="text-[11px] text-neutral-500 mt-1 tabular-nums">
+          <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1 tabular-nums">
             Conversion : {conversionRate}% · Abandon : {cartAbandonmentRate}%
           </div>
         </div>
 
-        <div className="bg-white border border-neutral-200 p-5">
-          <div className="flex items-center justify-between text-xs text-neutral-500 mb-1">
+        <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-5">
+          <div className="flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400 mb-1">
             <span>Capital stock & LTV client</span>
-            <Users size={14} className="text-neutral-700" />
+            <Users size={14} className="text-neutral-700 dark:text-neutral-300" />
           </div>
-          <div className="text-2xl font-semibold text-neutral-900 tabular-nums">
+          <div className="text-2xl font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">
             {formatPrice(inventoryCapital)}
           </div>
-          <div className="text-[11px] text-neutral-500 mt-1 tabular-nums">
+          <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1 tabular-nums">
             LTV moyenne client : {formatPrice(customerLtvEstimate)}
           </div>
         </div>
@@ -422,19 +422,19 @@ const AdminAnalyticsView = ({
       {/* Charts & Live Traffic Row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Revenue & Visits SVG Chart */}
-        <div className="lg:col-span-2 bg-white border border-neutral-200 p-5 space-y-4">
+        <div className="lg:col-span-2 bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-neutral-900">
+              <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                 Tendance des ventes et visites
               </h3>
-              <p className="text-[11px] text-neutral-500">
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
                 Barres : chiffre d’affaires journalier (FCFA) · Courbe : visites boutique
               </p>
             </div>
-            <div className="flex items-center gap-4 text-[11px] text-neutral-600">
+            <div className="flex items-center gap-4 text-[11px] text-neutral-600 dark:text-neutral-300">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 bg-neutral-900 inline-block" /> Revenus
+                <span className="w-2.5 h-2.5 bg-neutral-900 dark:bg-neutral-200 inline-block" /> Revenus
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-0.5 bg-[#D4AF37] inline-block" /> Visites
@@ -454,7 +454,8 @@ const AdminAnalyticsView = ({
                     y1={y}
                     x2={620}
                     y2={y}
-                    stroke="#E5E7EB"
+                    stroke="currentColor"
+                    className="text-neutral-200 dark:text-neutral-800"
                     strokeWidth="1"
                   />
                 );
@@ -474,7 +475,7 @@ const AdminAnalyticsView = ({
                       y={y}
                       width={barW}
                       height={Math.max(2, barH)}
-                      fill="#171717"
+                      className="fill-neutral-900 dark:fill-neutral-200"
                       rx={2}
                     />
                     <text
@@ -482,7 +483,7 @@ const AdminAnalyticsView = ({
                       y={202}
                       textAnchor="middle"
                       fontSize="10"
-                      fill="#737373"
+                      className="fill-neutral-500 dark:fill-neutral-400"
                     >
                       {b.label}
                     </text>
@@ -518,36 +519,38 @@ const AdminAnalyticsView = ({
         </div>
 
         {/* Live Visitors Panel */}
-        <div className="bg-white border border-neutral-200 flex flex-col">
-          <div className="px-5 py-4 border-b border-neutral-200 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-neutral-900">Trafic en direct</h3>
-            <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 tabular-nums">
+        <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 flex flex-col">
+          <div className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+              Trafic en direct
+            </h3>
+            <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 tabular-nums">
               {liveSessions.length} actif(s) (5 min)
             </span>
           </div>
 
-          <div className="divide-y divide-neutral-200 max-h-64 overflow-y-auto flex-grow">
+          <div className="divide-y divide-neutral-200 dark:divide-neutral-800 max-h-64 overflow-y-auto flex-grow">
             {liveSessions.length === 0 ? (
-              <div className="p-8 text-center text-xs text-neutral-500">
+              <div className="p-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
                 Aucun visiteur actif sur les 5 dernières minutes. Ouvrez la boutique dans un autre onglet pour observer les sessions en direct.
               </div>
             ) : (
               liveSessions.map((sess) => (
                 <div key={sess.sessionId} className="p-4 flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-xs font-medium text-neutral-900 truncate">
+                    <div className="text-xs font-medium text-neutral-900 dark:text-neutral-100 truncate">
                       {sess.currentPage}
                     </div>
                     {sess.lastProduct && (
-                      <div className="text-[11px] text-neutral-600 truncate">
+                      <div className="text-[11px] text-neutral-600 dark:text-neutral-300 truncate">
                         Produit : {sess.lastProduct}
                       </div>
                     )}
-                    <div className="text-[11px] text-neutral-500 mt-0.5">
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
                       {sess.city} ({sess.country}) · {sess.source}
                     </div>
                   </div>
-                  <span className="text-[11px] font-medium text-neutral-600 bg-neutral-100 px-2 py-0.5 rounded shrink-0">
+                  <span className="text-[11px] font-medium text-neutral-600 dark:text-neutral-300 bg-neutral-100 dark:bg-neutral-800 px-2 py-0.5 rounded shrink-0">
                     {sess.device}
                   </span>
                 </div>
@@ -560,8 +563,10 @@ const AdminAnalyticsView = ({
       {/* Funnel + Sources / Devices / Geo */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Conversion Funnel */}
-        <div className="bg-white border border-neutral-200 p-5 space-y-4">
-          <h3 className="text-sm font-semibold text-neutral-900">Tunnel de conversion</h3>
+        <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-5 space-y-4">
+          <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+            Tunnel de conversion
+          </h3>
           <div className="space-y-3">
             {funnelSteps.map((step) => {
               const Icon = step.icon;
@@ -569,17 +574,17 @@ const AdminAnalyticsView = ({
               return (
                 <div key={step.label} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-1.5 text-neutral-700 font-medium">
-                      <Icon size={13} className="text-neutral-500" />
+                    <span className="inline-flex items-center gap-1.5 text-neutral-700 dark:text-neutral-300 font-medium">
+                      <Icon size={13} className="text-neutral-500 dark:text-neutral-400" />
                       {step.label}
                     </span>
-                    <span className="tabular-nums font-semibold text-neutral-900">
+                    <span className="tabular-nums font-semibold text-neutral-900 dark:text-neutral-100">
                       {step.count}
                     </span>
                   </div>
-                  <div className="w-full h-2 bg-neutral-100 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-neutral-900 transition-all"
+                      className="h-full bg-neutral-900 dark:bg-[#D4AF37] transition-all"
                       style={{ width: `${widthPct}%` }}
                     />
                   </div>
@@ -590,22 +595,28 @@ const AdminAnalyticsView = ({
         </div>
 
         {/* Acquisition Sources & Devices */}
-        <div className="bg-white border border-neutral-200 p-5 space-y-5">
+        <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-5 space-y-5">
           <div>
-            <h3 className="text-sm font-semibold text-neutral-900 mb-3">Sources d’acquisition</h3>
+            <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 mb-3">
+              Sources d’acquisition
+            </h3>
             {sourceBreakdown.length === 0 ? (
-              <p className="text-xs text-neutral-500">Aucune donnée sur cette période.</p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                Aucune donnée sur cette période.
+              </p>
             ) : (
               <div className="space-y-2.5">
                 {sourceBreakdown.map((item) => (
                   <div key={item.source} className="space-y-1">
                     <div className="flex justify-between text-xs">
-                      <span className="text-neutral-700 font-medium">{item.source}</span>
-                      <span className="tabular-nums text-neutral-600">
+                      <span className="text-neutral-700 dark:text-neutral-300 font-medium">
+                        {item.source}
+                      </span>
+                      <span className="tabular-nums text-neutral-600 dark:text-neutral-400">
                         {item.count} ({item.pct}%)
                       </span>
                     </div>
-                    <div className="w-full h-1.5 bg-neutral-100 rounded-full overflow-hidden">
+                    <div className="w-full h-1.5 bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden">
                       <div
                         className="h-full bg-[#D4AF37]"
                         style={{ width: `${Math.max(4, item.pct)}%` }}
@@ -617,8 +628,10 @@ const AdminAnalyticsView = ({
             )}
           </div>
 
-          <div className="pt-4 border-t border-neutral-200">
-            <h4 className="text-xs font-semibold text-neutral-900 mb-3">Appareils</h4>
+          <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800">
+            <h4 className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 mb-3">
+              Appareils
+            </h4>
             <div className="grid grid-cols-3 gap-2">
               {deviceBreakdown.map((d) => {
                 const Icon =
@@ -630,11 +643,13 @@ const AdminAnalyticsView = ({
                 return (
                   <div
                     key={d.device}
-                    className="border border-neutral-200 p-2.5 text-center space-y-1"
+                    className="border border-neutral-200 dark:border-neutral-800 p-2.5 text-center space-y-1"
                   >
-                    <Icon size={14} className="mx-auto text-neutral-600" />
-                    <div className="text-[11px] font-medium text-neutral-700">{d.device}</div>
-                    <div className="text-xs font-semibold tabular-nums text-neutral-900">
+                    <Icon size={14} className="mx-auto text-neutral-600 dark:text-neutral-400" />
+                    <div className="text-[11px] font-medium text-neutral-700 dark:text-neutral-300">
+                      {d.device}
+                    </div>
+                    <div className="text-xs font-semibold tabular-nums text-neutral-900 dark:text-neutral-100">
                       {d.pct}%
                     </div>
                   </div>
@@ -645,19 +660,25 @@ const AdminAnalyticsView = ({
         </div>
 
         {/* Geographic Origin */}
-        <div className="bg-white border border-neutral-200 p-5 space-y-4">
+        <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-neutral-900">Provenance géographique</h3>
-            <Globe size={15} className="text-neutral-500" />
+            <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+              Provenance géographique
+            </h3>
+            <Globe size={15} className="text-neutral-500 dark:text-neutral-400" />
           </div>
           {cityBreakdown.length === 0 ? (
-            <p className="text-xs text-neutral-500">En attente d’événements géographiques.</p>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              En attente d’événements géographiques.
+            </p>
           ) : (
-            <div className="divide-y divide-neutral-200">
+            <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
               {cityBreakdown.map((c) => (
                 <div key={c.city} className="py-2.5 flex items-center justify-between text-xs">
-                  <span className="font-medium text-neutral-800">{c.city}</span>
-                  <span className="tabular-nums font-semibold text-neutral-900">
+                  <span className="font-medium text-neutral-800 dark:text-neutral-200">
+                    {c.city}
+                  </span>
+                  <span className="tabular-nums font-semibold text-neutral-900 dark:text-neutral-100">
                     {c.count} actions
                   </span>
                 </div>
@@ -669,18 +690,20 @@ const AdminAnalyticsView = ({
 
       {/* Bottom Row: Top Products & Live Event Stream */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white border border-neutral-200">
-          <div className="px-5 py-4 border-b border-neutral-200">
-            <h3 className="text-sm font-semibold text-neutral-900">Top produits performants</h3>
+        <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800">
+          <div className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800">
+            <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+              Top produits performants
+            </h3>
           </div>
           {topProducts.length === 0 ? (
-            <div className="p-8 text-center text-xs text-neutral-500">
+            <div className="p-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
               Pas encore d’interactions produits enregistrées sur la période.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-500">
+                <thead className="bg-neutral-50 dark:bg-neutral-900/80 border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
                   <tr>
                     <th className="py-2.5 px-4 font-medium">Produit</th>
                     <th className="py-2.5 px-4 font-medium text-right">Vues</th>
@@ -689,10 +712,10 @@ const AdminAnalyticsView = ({
                     <th className="py-2.5 px-4 font-medium text-right">Revenus</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200">
+                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                   {topProducts.map((p, idx) => (
-                    <tr key={`${p.name}-${idx}`} className="hover:bg-neutral-50">
-                      <td className="py-2.5 px-4 font-medium text-neutral-900 truncate max-w-[180px]">
+                    <tr key={`${p.name}-${idx}`} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
+                      <td className="py-2.5 px-4 font-medium text-neutral-900 dark:text-neutral-100 truncate max-w-[180px]">
                         {p.name}
                       </td>
                       <td className="py-2.5 px-4 text-right tabular-nums">{p.views}</td>
@@ -709,29 +732,31 @@ const AdminAnalyticsView = ({
           )}
         </div>
 
-        <div className="bg-white border border-neutral-200">
-          <div className="px-5 py-4 border-b border-neutral-200">
-            <h3 className="text-sm font-semibold text-neutral-900">Flux d’activité en direct</h3>
+        <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800">
+          <div className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800">
+            <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+              Flux d’activité en direct
+            </h3>
           </div>
           {filteredEvents.length === 0 ? (
-            <div className="p-8 text-center text-xs text-neutral-500">
+            <div className="p-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
               Aucune activité enregistrée pour le moment.
             </div>
           ) : (
-            <div className="divide-y divide-neutral-200 max-h-72 overflow-y-auto">
+            <div className="divide-y divide-neutral-200 dark:divide-neutral-800 max-h-72 overflow-y-auto">
               {filteredEvents.slice(0, 20).map((ev) => (
                 <div key={ev.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
                   <div className="min-w-0">
-                    <div className="font-medium text-neutral-900 truncate">
+                    <div className="font-medium text-neutral-900 dark:text-neutral-100 truncate">
                       {EVENT_LABELS[ev.type]}
                       {ev.productName ? ` · ${ev.productName}` : ''}
                       {ev.searchQuery ? ` · "${ev.searchQuery}"` : ''}
                     </div>
-                    <div className="text-[11px] text-neutral-500">
+                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
                       {ev.city} ({ev.country}) · {ev.source} · {ev.device}
                     </div>
                   </div>
-                  <div className="text-[11px] text-neutral-500 tabular-nums shrink-0">
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums shrink-0">
                     {ev.createdAt
                       ? new Date(ev.createdAt).toLocaleTimeString('fr-FR', {
                           hour: '2-digit',

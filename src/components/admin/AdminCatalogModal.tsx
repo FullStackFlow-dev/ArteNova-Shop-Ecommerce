@@ -70,17 +70,17 @@ const AdminCatalogModal = ({ isOpen, catalog, onClose, onSave }: AdminCatalogMod
   };
 
   return (
-    <div className="fixed inset-0 z-[320] flex items-center justify-center bg-neutral-950/60 backdrop-blur-xs p-4">
-      <div className="bg-white border border-neutral-200 w-full max-w-lg overflow-hidden flex flex-col shadow-xl">
-        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between bg-neutral-50">
-          <h2 className="text-base font-semibold text-neutral-900">
+    <div className="fixed inset-0 z-[320] flex items-center justify-center bg-neutral-950/70 backdrop-blur-xs p-4">
+      <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 w-full max-w-lg overflow-hidden flex flex-col shadow-xl text-neutral-900 dark:text-neutral-100">
+        <div className="px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between bg-neutral-50 dark:bg-neutral-900/80">
+          <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
             {isNew ? 'Nouveau catalogue' : `Modifier : ${catalog.name}`}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="p-2 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-200/60 rounded-md"
+            className="p-2 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-200/60 dark:hover:bg-neutral-800 rounded-md"
           >
             <X size={18} />
           </button>
@@ -88,7 +88,7 @@ const AdminCatalogModal = ({ isOpen, catalog, onClose, onSave }: AdminCatalogMod
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4 text-sm">
           <div>
-            <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+            <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
               Nom du catalogue *
             </label>
             <input
@@ -99,12 +99,12 @@ const AdminCatalogModal = ({ isOpen, catalog, onClose, onSave }: AdminCatalogMod
                 if (isNew) setSlug(slugify(e.target.value));
               }}
               placeholder="Ex : Collection Tabaski 2026"
-              className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900"
+              className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+            <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
               Identifiant URL (slug)
             </label>
             <input
@@ -112,12 +112,12 @@ const AdminCatalogModal = ({ isOpen, catalog, onClose, onSave }: AdminCatalogMod
               value={slug}
               onChange={(e) => setSlug(slugify(e.target.value))}
               placeholder="collection-tabaski-2026"
-              className="w-full border border-neutral-300 rounded-md px-3 py-2 text-xs font-mono focus:outline-none focus:border-neutral-900"
+              className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-xs font-mono focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-neutral-700 mb-1.5">
+            <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
               Description
             </label>
             <textarea
@@ -125,17 +125,19 @@ const AdminCatalogModal = ({ isOpen, catalog, onClose, onSave }: AdminCatalogMod
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Présentation de cette collection..."
-              className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900"
+              className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4 items-center">
             <div>
-              <label className="block text-xs font-medium text-neutral-700 mb-1.5">Statut</label>
+              <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
+                Statut
+              </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as 'active' | 'draft')}
-                className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:border-neutral-900"
+                className="w-full border border-neutral-300 dark:border-neutral-700 rounded-md px-3 py-2 text-sm bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
               >
                 <option value="active">Actif</option>
                 <option value="draft">Brouillon</option>
@@ -146,30 +148,32 @@ const AdminCatalogModal = ({ isOpen, catalog, onClose, onSave }: AdminCatalogMod
                 type="checkbox"
                 checked={featured}
                 onChange={(e) => setFeatured(e.target.checked)}
-                className="w-4 h-4 accent-neutral-900"
+                className="w-4 h-4 accent-neutral-900 dark:accent-[#D4AF37]"
               />
-              <span className="text-xs font-medium text-neutral-700">Mettre en avant</span>
+              <span className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                Mettre en avant
+              </span>
             </label>
           </div>
 
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-md">
+            <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs rounded-md">
               {error}
             </div>
           )}
 
-          <div className="pt-4 border-t border-neutral-200 flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-medium text-neutral-700 border border-neutral-300 rounded-md hover:bg-neutral-50"
+              className="px-4 py-2 text-xs font-medium text-neutral-700 dark:text-neutral-200 border border-neutral-300 dark:border-neutral-700 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800"
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 text-xs font-medium text-white bg-neutral-900 rounded-md hover:bg-neutral-800 inline-flex items-center gap-2 disabled:opacity-50"
+              className="px-5 py-2 text-xs font-medium text-white dark:text-neutral-950 bg-neutral-900 dark:bg-[#D4AF37] rounded-md hover:bg-neutral-800 dark:hover:bg-[#c49f2c] inline-flex items-center gap-2 disabled:opacity-50"
             >
               <Save size={14} />
               {saving ? 'Enregistrement...' : 'Enregistrer'}

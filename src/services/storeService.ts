@@ -26,6 +26,25 @@ import {
   StoreSettings,
   UserProfile,
 } from '../types';
+import {
+  appendLocalOrder,
+  deleteLocalOrder,
+  getDefaultSeededProducts,
+  getLocalCarts,
+  getLocalCatalogs,
+  getLocalProducts,
+  getLocalUsers,
+  hasLocalCatalogsOverride,
+  hasLocalProductsOverride,
+  saveLocalSeoGeoConfig,
+  saveLocalStoreSettings,
+  setLocalCarts,
+  setLocalCatalogs,
+  setLocalProducts,
+  setLocalUsers,
+  updateLocalOrder,
+  upsertLocalCart,
+} from './localAdminStore';
 
 export const DEFAULT_SEO_GEO_CONFIG: SeoGeoConfig = {
   id: 'default',
@@ -191,6 +210,10 @@ export async function checkIsAdminUser(user: User | null): Promise<boolean> {
   }
 }
 
+async function canWriteAdminToFirestore(): Promise<boolean> {
+  return checkIsAdminUser(auth.currentUser);
+}
+
 export async function signInWithGoogleAndSyncProfile(): Promise<User> {
   const credential = await signInWithPopup(auth, googleProvider);
   const user = credential.user;
@@ -232,6 +255,30 @@ export async function signOutAccount(): Promise<void> {
 
 // ==================== SEED INITIAL STOREFRONT ====================
 export async function seedStoreDataToFirestore(): Promise<void> {
+  const now = new Date().toISOString();
+  const seededCatalogs: Catalog[] = INITIAL_CATALOGS.map((c) => ({
+    ...c,
+    createdAt: now,
+    updatedAt: now,
+  }));
+  setLocalCatalogs(seededCatalogs);
+  setLocalProducts(getDefaultSeededProducts());
+  saveLocalStoreSettings({
+    name: STORE_INFO.name,
+    tagline: STORE_INFO.tagline,
+    phone: STORE_INFO.phone,
+    email: STORE_INFO.email,
+    hours: STORE_INFO.hours,
+    location: STORE_INFO.location,
+    freeShippingThreshold: 0,
+    estimatedMarginPercent: 38,
+  });
+  saveLocalSeoGeoConfig(DEFAULT_SEO_GEO_CONFIG);
+
+  if (!(await canWriteAdminToFirestore())) {
+    return;
+  }
+
   try {
     const batch = writeBatch(db);
 
@@ -320,26 +367,57 @@ export async function seedStoreDataToFirestore(): Promise<void> {
 }
 
 // ==================== PRODUCTS CRUD ====================
+function ensureLocalProductsBase(): Product[] {
+  if (hasLocalProductsOverride()) return getLocalProducts();
+  const seeded = getDefaultSeededProducts();
+  setLocalProducts(seeded);
+  return seeded;
+}
+
 export async function saveProduct(
   product: Omit<Product, 'createdAt' | 'updatedAt'>,
   isNew: boolean
 ): Promise<void> {
   const id = sanitizeId(product.id || `prod-${Date.now()}`);
   const path = `products/${id}`;
+  const now = new Date().toISOString();
+
+  const localBase = ensureLocalProductsBase();
+  const normalizedProduct: Product = {
+    ...product,
+    id,
+    name: product.name.trim().slice(0, 160),
+    sku: (product.sku || `AN-${Date.now().toString().slice(-5)}`).trim().slice(0, 64),
+    price: Math.max(0, Number(product.price) || 0),
+    stock: Math.max(0, Math.floor(Number(product.stock) || 0)),
+    status: product.status ?? 'active',
+    isDeal: Boolean(product.isDeal),
+    rating: Math.min(5, Math.max(0, Number(product.rating ?? 5))),
+    image: product.image.trim().slice(0, 1000),
+    description: product.description.trim().slice(0, 2000),
+    updatedAt: now,
+    createdAt: isNew ? now : localBase.find((p) => p.id === id)?.createdAt ?? now,
+  };
+  const nextLocal = isNew
+    ? [normalizedProduct, ...localBase.filter((p) => p.id !== id)]
+    : localBase.map((p) => (p.id === id ? normalizedProduct : p));
+  setLocalProducts(nextLocal);
+
+  if (!(await canWriteAdminToFirestore())) return;
 
   try {
     const payload: Record<string, unknown> = {
       id,
-      name: product.name.trim().slice(0, 160),
+      name: normalizedProduct.name,
       category: product.category,
-      sku: (product.sku || `AN-${Date.now().toString().slice(-5)}`).trim().slice(0, 64),
-      price: Math.max(0, Number(product.price) || 0),
-      stock: Math.max(0, Math.floor(Number(product.stock) || 0)),
-      status: product.status ?? 'active',
-      isDeal: Boolean(product.isDeal),
-      rating: Math.min(5, Math.max(0, Number(product.rating ?? 5))),
-      image: product.image.trim().slice(0, 1000),
-      description: product.description.trim().slice(0, 2000),
+      sku: normalizedProduct.sku,
+      price: normalizedProduct.price,
+      stock: normalizedProduct.stock,
+      status: normalizedProduct.status,
+      isDeal: normalizedProduct.isDeal,
+      rating: normalizedProduct.rating,
+      image: normalizedProduct.image,
+      description: normalizedProduct.description,
       updatedAt: serverTimestamp(),
     };
 
@@ -363,9 +441,19 @@ export async function saveProduct(
 
 export async function adjustProductStock(productId: string, newStock: number): Promise<void> {
   const id = sanitizeId(productId);
+  const safeStock = Math.max(0, Math.floor(newStock));
+  const localBase = ensureLocalProductsBase();
+  setLocalProducts(
+    localBase.map((p) =>
+      p.id === id ? { ...p, stock: safeStock, updatedAt: new Date().toISOString() } : p
+    )
+  );
+
+  if (!(await canWriteAdminToFirestore())) return;
+
   try {
     await updateDoc(doc(db, 'products', id), {
-      stock: Math.max(0, Math.floor(newStock)),
+      stock: safeStock,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -375,6 +463,16 @@ export async function adjustProductStock(productId: string, newStock: number): P
 
 export async function softDeleteProduct(productId: string): Promise<void> {
   const id = sanitizeId(productId);
+  const now = new Date().toISOString();
+  const localBase = ensureLocalProductsBase();
+  setLocalProducts(
+    localBase.map((p) =>
+      p.id === id ? { ...p, status: 'deleted', deletedAt: now, updatedAt: now } : p
+    )
+  );
+
+  if (!(await canWriteAdminToFirestore())) return;
+
   try {
     await updateDoc(doc(db, 'products', id), {
       status: 'deleted',
@@ -388,6 +486,15 @@ export async function softDeleteProduct(productId: string): Promise<void> {
 
 export async function restoreProduct(productId: string): Promise<void> {
   const id = sanitizeId(productId);
+  const localBase = ensureLocalProductsBase();
+  setLocalProducts(
+    localBase.map((p) =>
+      p.id === id ? { ...p, status: 'active', updatedAt: new Date().toISOString() } : p
+    )
+  );
+
+  if (!(await canWriteAdminToFirestore())) return;
+
   try {
     await updateDoc(doc(db, 'products', id), {
       status: 'active',
@@ -400,6 +507,11 @@ export async function restoreProduct(productId: string): Promise<void> {
 
 export async function permanentlyDeleteProduct(productId: string): Promise<void> {
   const id = sanitizeId(productId);
+  const localBase = ensureLocalProductsBase();
+  setLocalProducts(localBase.filter((p) => p.id !== id));
+
+  if (!(await canWriteAdminToFirestore())) return;
+
   try {
     await deleteDoc(doc(db, 'products', id));
   } catch (error) {
@@ -408,17 +520,44 @@ export async function permanentlyDeleteProduct(productId: string): Promise<void>
 }
 
 // ==================== CATALOGS CRUD ====================
+function ensureLocalCatalogsBase(): Catalog[] {
+  if (hasLocalCatalogsOverride()) return getLocalCatalogs();
+  const now = new Date().toISOString();
+  const seeded = INITIAL_CATALOGS.map((c) => ({ ...c, createdAt: now, updatedAt: now }));
+  setLocalCatalogs(seeded);
+  return seeded;
+}
+
 export async function saveCatalog(
   catalog: Omit<Catalog, 'createdAt' | 'updatedAt'>,
   isNew: boolean
 ): Promise<void> {
   const id = sanitizeId(catalog.id || `cat-${Date.now()}`);
+  const now = new Date().toISOString();
+  const localBase = ensureLocalCatalogsBase();
+  const nextCatalog: Catalog = {
+    ...catalog,
+    id,
+    name: catalog.name.trim().slice(0, 120),
+    slug: slugify(catalog.slug || catalog.name),
+    description: (catalog.description ?? '').trim().slice(0, 600),
+    updatedAt: now,
+    createdAt: isNew ? now : localBase.find((c) => c.id === id)?.createdAt ?? now,
+  };
+  setLocalCatalogs(
+    isNew
+      ? [nextCatalog, ...localBase.filter((c) => c.id !== id)]
+      : localBase.map((c) => (c.id === id ? nextCatalog : c))
+  );
+
+  if (!(await canWriteAdminToFirestore())) return;
+
   try {
     const payload: Record<string, unknown> = {
       id,
-      name: catalog.name.trim().slice(0, 120),
-      slug: slugify(catalog.slug || catalog.name),
-      description: (catalog.description ?? '').trim().slice(0, 600),
+      name: nextCatalog.name,
+      slug: nextCatalog.slug,
+      description: nextCatalog.description ?? '',
       status: catalog.status,
       featured: Boolean(catalog.featured),
       updatedAt: serverTimestamp(),
@@ -437,6 +576,11 @@ export async function saveCatalog(
 
 export async function deleteCatalog(catalogId: string): Promise<void> {
   const id = sanitizeId(catalogId);
+  const localBase = ensureLocalCatalogsBase();
+  setLocalCatalogs(localBase.filter((c) => c.id !== id));
+
+  if (!(await canWriteAdminToFirestore())) return;
+
   try {
     await deleteDoc(doc(db, 'catalogs', id));
   } catch (error) {
@@ -463,6 +607,18 @@ export async function syncCartToFirestore(
   }));
   const itemCount = items.reduce((acc, item) => acc + item.quantity, 0);
   const totalAmount = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+
+  upsertLocalCart({
+    id: user.uid,
+    userId: user.uid,
+    userEmail: (user.email ?? '').slice(0, 200),
+    userName: (user.displayName ?? 'Client').slice(0, 120),
+    items,
+    itemCount,
+    totalAmount,
+    status,
+    updatedAt: new Date().toISOString(),
+  });
 
   try {
     const existing = await getDoc(cartRef);
@@ -499,6 +655,14 @@ export async function updateCartStatusByAdmin(
   status: AdminCart['status']
 ): Promise<void> {
   const id = sanitizeId(cartId);
+  setLocalCarts(
+    getLocalCarts().map((c) =>
+      c.id === id ? { ...c, status, updatedAt: new Date().toISOString() } : c
+    )
+  );
+
+  if (!(await canWriteAdminToFirestore())) return;
+
   try {
     await updateDoc(doc(db, 'carts', id), {
       status,
@@ -511,6 +675,10 @@ export async function updateCartStatusByAdmin(
 
 export async function deleteCartByAdmin(cartId: string): Promise<void> {
   const id = sanitizeId(cartId);
+  setLocalCarts(getLocalCarts().filter((c) => c.id !== id));
+
+  if (!(await canWriteAdminToFirestore())) return;
+
   try {
     await deleteDoc(doc(db, 'carts', id));
   } catch (error) {
@@ -541,6 +709,28 @@ export async function createOrderInFirestore(params: {
     ...(item.selectedColor ? { selectedColor: item.selectedColor } : {}),
     image: item.image,
   }));
+
+  const nowIso = new Date().toISOString();
+  appendLocalOrder({
+    id,
+    orderNumber: params.orderNumber.slice(0, 64),
+    userId: params.user.uid,
+    customerName: params.customerName.trim().slice(0, 120),
+    customerEmail: (params.user.email ?? '').slice(0, 200),
+    customerPhone: params.customerPhone.trim().slice(0, 40),
+    shippingAddress: params.shippingAddress.trim().slice(0, 400),
+    ...(params.geoZone ? { geoZone: params.geoZone.trim().slice(0, 120) } : {}),
+    ...(typeof params.shippingFee === 'number'
+      ? { shippingFee: Math.max(0, Math.round(params.shippingFee)) }
+      : {}),
+    paymentMethod: params.paymentMethod.slice(0, 60),
+    paymentStatus: 'paid',
+    status: 'pending',
+    items,
+    totalAmount: Math.max(0, Number(params.totalAmount)),
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  });
 
   try {
     await setDoc(doc(db, 'orders', id), {
@@ -574,6 +764,10 @@ export async function updateOrderByAdmin(
   updates: { status?: OrderStatus; paymentStatus?: PaymentStatus; notes?: string }
 ): Promise<void> {
   const id = sanitizeId(orderId);
+  updateLocalOrder(id, updates);
+
+  if (!(await canWriteAdminToFirestore())) return;
+
   try {
     const payload: Record<string, unknown> = {
       updatedAt: serverTimestamp(),
@@ -589,6 +783,10 @@ export async function updateOrderByAdmin(
 
 export async function deleteOrderByAdmin(orderId: string): Promise<void> {
   const id = sanitizeId(orderId);
+  deleteLocalOrder(id);
+
+  if (!(await canWriteAdminToFirestore())) return;
+
   try {
     await deleteDoc(doc(db, 'orders', id));
   } catch (error) {
@@ -603,6 +801,14 @@ export async function updateUserByAdmin(
   userEmail?: string
 ): Promise<void> {
   const id = sanitizeId(uid);
+  setLocalUsers(
+    getLocalUsers().map((u) =>
+      u.uid === id ? { ...u, ...updates, updatedAt: new Date().toISOString() } : u
+    )
+  );
+
+  if (!(await canWriteAdminToFirestore())) return;
+
   const currentUid = auth.currentUser?.uid ?? 'admin';
   try {
     const batch = writeBatch(db);
@@ -654,6 +860,27 @@ export async function createOrderManuallyByAdmin(params: {
   const id = sanitizeId(`ord-${Date.now()}`);
   const orderNumber = `AN-2026-${Math.floor(1000 + Math.random() * 9000)}`;
   const totalAmount = params.items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  const nowIso = new Date().toISOString();
+
+  appendLocalOrder({
+    id,
+    orderNumber,
+    userId: currentUid,
+    customerName: params.customerName.trim().slice(0, 120),
+    ...(params.customerEmail ? { customerEmail: params.customerEmail.trim().slice(0, 200) } : {}),
+    customerPhone: params.customerPhone.trim().slice(0, 40),
+    shippingAddress: params.shippingAddress.trim().slice(0, 400),
+    paymentMethod: params.paymentMethod.slice(0, 60),
+    paymentStatus: params.paymentStatus,
+    status: params.status,
+    items: params.items.slice(0, 50),
+    totalAmount,
+    ...(params.notes ? { notes: params.notes.slice(0, 500) } : {}),
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  });
+
+  if (!(await canWriteAdminToFirestore())) return;
 
   try {
     await setDoc(doc(db, 'orders', id), {
@@ -682,21 +909,28 @@ export async function createOrderManuallyByAdmin(params: {
 export async function saveStoreSettings(
   settings: Omit<StoreSettings, 'updatedAt'>
 ): Promise<void> {
+  const cleaned: StoreSettings = {
+    name: settings.name.trim().slice(0, 120),
+    tagline: (settings.tagline ?? '').trim().slice(0, 160),
+    phone: settings.phone.trim().slice(0, 40),
+    email: settings.email.trim().slice(0, 200),
+    hours: (settings.hours ?? '').trim().slice(0, 120),
+    location: (settings.location ?? '').trim().slice(0, 160),
+    freeShippingThreshold: Math.max(0, Number(settings.freeShippingThreshold ?? 0)),
+    estimatedMarginPercent: Math.min(
+      100,
+      Math.max(0, Number(settings.estimatedMarginPercent ?? 38))
+    ),
+  };
+  saveLocalStoreSettings(cleaned);
+
+  if (!(await canWriteAdminToFirestore())) return;
+
   try {
     await setDoc(
       doc(db, 'storeSettings', 'default'),
       {
-        name: settings.name.trim().slice(0, 120),
-        tagline: (settings.tagline ?? '').trim().slice(0, 160),
-        phone: settings.phone.trim().slice(0, 40),
-        email: settings.email.trim().slice(0, 200),
-        hours: (settings.hours ?? '').trim().slice(0, 120),
-        location: (settings.location ?? '').trim().slice(0, 160),
-        freeShippingThreshold: Math.max(0, Number(settings.freeShippingThreshold ?? 0)),
-        estimatedMarginPercent: Math.min(
-          100,
-          Math.max(0, Number(settings.estimatedMarginPercent ?? 38))
-        ),
+        ...cleaned,
         updatedAt: serverTimestamp(),
       },
       { merge: true }
@@ -710,27 +944,34 @@ export async function saveSeoGeoConfig(
   config: Omit<SeoGeoConfig, 'updatedAt'>
 ): Promise<void> {
   const id = sanitizeId(config.id || 'default');
+  const cleaned: SeoGeoConfig = {
+    id,
+    siteTitle: config.siteTitle.trim().slice(0, 120),
+    metaDescription: config.metaDescription.trim().slice(0, 320),
+    keywords: (config.keywords ?? '').trim().slice(0, 400),
+    canonicalUrl: (config.canonicalUrl ?? '').trim().slice(0, 300),
+    ogImage: (config.ogImage ?? '').trim().slice(0, 1000),
+    geoBrandSummary: (config.geoBrandSummary ?? '').trim().slice(0, 1000),
+    geoFaq: (config.geoFaq ?? []).slice(0, 10).map((f) => ({
+      question: f.question.trim().slice(0, 220),
+      answer: f.answer.trim().slice(0, 600),
+    })),
+    geoZones: (config.geoZones ?? []).slice(0, 15).map((z) => ({
+      id: sanitizeId(z.id || `zone-${Date.now()}`),
+      name: z.name.trim().slice(0, 120),
+      region: z.region.trim().slice(0, 120),
+      shippingFee: Math.max(0, Math.round(Number(z.shippingFee) || 0)),
+      deliveryDelay: z.deliveryDelay.trim().slice(0, 80),
+      active: Boolean(z.active),
+    })),
+  };
+  saveLocalSeoGeoConfig(cleaned);
+
+  if (!(await canWriteAdminToFirestore())) return;
+
   try {
     await setDoc(doc(db, 'seoGeoConfig', id), {
-      id,
-      siteTitle: config.siteTitle.trim().slice(0, 120),
-      metaDescription: config.metaDescription.trim().slice(0, 320),
-      keywords: (config.keywords ?? '').trim().slice(0, 400),
-      canonicalUrl: (config.canonicalUrl ?? '').trim().slice(0, 300),
-      ogImage: (config.ogImage ?? '').trim().slice(0, 1000),
-      geoBrandSummary: (config.geoBrandSummary ?? '').trim().slice(0, 1000),
-      geoFaq: (config.geoFaq ?? []).slice(0, 10).map((f) => ({
-        question: f.question.trim().slice(0, 220),
-        answer: f.answer.trim().slice(0, 600),
-      })),
-      geoZones: (config.geoZones ?? []).slice(0, 15).map((z) => ({
-        id: sanitizeId(z.id || `zone-${Date.now()}`),
-        name: z.name.trim().slice(0, 120),
-        region: z.region.trim().slice(0, 120),
-        shippingFee: Math.max(0, Math.round(Number(z.shippingFee) || 0)),
-        deliveryDelay: z.deliveryDelay.trim().slice(0, 80),
-        active: Boolean(z.active),
-      })),
+      ...cleaned,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {

@@ -42,6 +42,20 @@
         "priceRange": "38000-380000 XOF"
       }
     </script>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('artenova_theme_v1');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+          } else {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

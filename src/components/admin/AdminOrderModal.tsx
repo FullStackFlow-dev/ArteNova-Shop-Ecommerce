@@ -165,15 +165,15 @@ const AdminOrderModal = ({
   const manualTotal = draftItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
 
   return (
-    <div className="fixed inset-0 z-[320] flex items-center justify-center bg-neutral-950/60 backdrop-blur-xs p-4">
-      <div className="bg-white border border-neutral-200 w-full max-w-2xl max-h-[92vh] overflow-hidden flex flex-col shadow-xl">
-        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between bg-neutral-50">
+    <div className="fixed inset-0 z-[320] flex items-center justify-center bg-neutral-950/70 backdrop-blur-xs p-4">
+      <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 w-full max-w-2xl max-h-[92vh] overflow-hidden flex flex-col shadow-xl text-neutral-900 dark:text-neutral-100">
+        <div className="px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between bg-neutral-50 dark:bg-neutral-900/80">
           <div>
-            <h2 className="text-base font-semibold text-neutral-900">
+            <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
               {isNew ? 'Créer une commande manuelle' : `Commande ${order.orderNumber}`}
             </h2>
             {order && (
-              <p className="text-xs text-neutral-500">
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
                 {order.customerName} · {order.customerPhone}
               </p>
             )}
@@ -182,7 +182,7 @@ const AdminOrderModal = ({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="p-2 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-200/60 rounded-md"
+            className="p-2 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-200/60 dark:hover:bg-neutral-800 rounded-md"
           >
             <X size={18} />
           </button>
@@ -193,7 +193,7 @@ const AdminOrderModal = ({
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-neutral-700 mb-1">
+                  <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                     Nom du client *
                   </label>
                   <input
@@ -201,24 +201,24 @@ const AdminOrderModal = ({
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="Moussa Ndiaye"
-                    className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm"
+                    className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-neutral-700 mb-1">
+                  <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                     Téléphone *
                   </label>
                   <input
                     type="tel"
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
-                    className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm"
+                    className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-neutral-700 mb-1">
+                  <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                     Email client
                   </label>
                   <input
@@ -226,17 +226,17 @@ const AdminOrderModal = ({
                     value={customerEmail}
                     onChange={(e) => setCustomerEmail(e.target.value)}
                     placeholder="client@exemple.com"
-                    className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm"
+                    className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-neutral-700 mb-1">
+                  <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                     Moyen de paiement
                   </label>
                   <select
                     value={paymentMethod}
                     onChange={(e) => setPaymentMethod(e.target.value)}
-                    className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm bg-white"
+                    className="w-full border border-neutral-300 dark:border-neutral-700 rounded-md px-3 py-2 text-sm bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100"
                   >
                     <option value="wave">Wave</option>
                     <option value="orange">Orange Money</option>
@@ -248,7 +248,7 @@ const AdminOrderModal = ({
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-neutral-700 mb-1">
+                <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                   Adresse de livraison *
                 </label>
                 <input
@@ -256,16 +256,16 @@ const AdminOrderModal = ({
                   value={shippingAddress}
                   onChange={(e) => setShippingAddress(e.target.value)}
                   placeholder="Almadies, Dakar"
-                  className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm"
+                  className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm"
                 />
               </div>
 
-              <div className="border border-neutral-200 rounded-md p-4 space-y-3 bg-neutral-50">
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-md p-4 space-y-3 bg-neutral-50 dark:bg-neutral-900/70">
                 <div className="flex gap-2">
                   <select
                     value={selectedProductId}
                     onChange={(e) => setSelectedProductId(e.target.value)}
-                    className="flex-grow border border-neutral-300 rounded-md px-3 py-2 text-xs bg-white"
+                    className="flex-grow border border-neutral-300 dark:border-neutral-700 rounded-md px-3 py-2 text-xs bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100"
                   >
                     {activeProducts.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -276,7 +276,7 @@ const AdminOrderModal = ({
                   <button
                     type="button"
                     onClick={handleAddDraftItem}
-                    className="px-3 py-2 bg-neutral-900 text-white rounded-md text-xs font-medium inline-flex items-center gap-1"
+                    className="px-3 py-2 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 rounded-md text-xs font-medium inline-flex items-center gap-1"
                   >
                     <Plus size={14} />
                     Ajouter
@@ -286,7 +286,7 @@ const AdminOrderModal = ({
                 {draftItems.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between text-xs bg-white p-2.5 border border-neutral-200 rounded"
+                    className="flex items-center justify-between text-xs bg-white dark:bg-[#111827] p-2.5 border border-neutral-200 dark:border-neutral-800 rounded"
                   >
                     <span className="font-medium">{item.name}</span>
                     <div className="flex items-center gap-3 tabular-nums">
@@ -299,7 +299,7 @@ const AdminOrderModal = ({
                         onClick={() =>
                           setDraftItems((prev) => prev.filter((i) => i.id !== item.id))
                         }
-                        className="text-red-600 hover:underline"
+                        className="text-red-600 dark:text-red-400 hover:underline"
                       >
                         Retirer
                       </button>
@@ -307,7 +307,7 @@ const AdminOrderModal = ({
                   </div>
                 ))}
 
-                <div className="flex justify-between items-center pt-2 border-t border-neutral-200 font-semibold text-sm tabular-nums">
+                <div className="flex justify-between items-center pt-2 border-t border-neutral-200 dark:border-neutral-800 font-semibold text-sm tabular-nums">
                   <span>Total commande</span>
                   <span>{formatPrice(manualTotal)}</span>
                 </div>
@@ -315,30 +315,36 @@ const AdminOrderModal = ({
             </>
           ) : (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-neutral-50 border border-neutral-200 rounded-md text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-neutral-50 dark:bg-neutral-900/70 border border-neutral-200 dark:border-neutral-800 rounded-md text-xs">
                 <div>
-                  <div className="text-neutral-500 mb-1">Client & Livraison</div>
-                  <div className="font-semibold text-neutral-900">{order.customerName}</div>
+                  <div className="text-neutral-500 dark:text-neutral-400 mb-1">Client & Livraison</div>
+                  <div className="font-semibold text-neutral-900 dark:text-neutral-100">
+                    {order.customerName}
+                  </div>
                   <div>{order.customerPhone}</div>
                   {order.customerEmail && <div>{order.customerEmail}</div>}
-                  <div className="mt-1 text-neutral-600">{order.shippingAddress}</div>
+                  <div className="mt-1 text-neutral-600 dark:text-neutral-300">
+                    {order.shippingAddress}
+                  </div>
                 </div>
                 <div>
-                  <div className="text-neutral-500 mb-1">Paiement</div>
+                  <div className="text-neutral-500 dark:text-neutral-400 mb-1">Paiement</div>
                   <div className="font-semibold uppercase">{order.paymentMethod}</div>
-                  <div className="text-base font-bold text-neutral-900 mt-1 tabular-nums">
+                  <div className="text-base font-bold text-neutral-900 dark:text-neutral-100 mt-1 tabular-nums">
                     {formatPrice(order.totalAmount)}
                   </div>
                 </div>
               </div>
 
-              <div className="border border-neutral-200 rounded-md divide-y divide-neutral-200">
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-md divide-y divide-neutral-200 dark:divide-neutral-800">
                 {order.items.map((item, idx) => (
                   <div key={`${item.id}-${idx}`} className="p-3 flex items-center justify-between text-xs">
                     <div>
-                      <div className="font-medium text-neutral-900">{item.name}</div>
+                      <div className="font-medium text-neutral-900 dark:text-neutral-100">
+                        {item.name}
+                      </div>
                       {(item.selectedSize || item.selectedColor) && (
-                        <div className="text-neutral-500">
+                        <div className="text-neutral-500 dark:text-neutral-400">
                           {item.selectedSize ? `Taille ${item.selectedSize}` : ''}
                           {item.selectedSize && item.selectedColor ? ' · ' : ''}
                           {item.selectedColor ?? ''}
@@ -361,13 +367,13 @@ const AdminOrderModal = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-neutral-700 mb-1">
+              <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                 Statut d’expédition
               </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as OrderStatus)}
-                className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm bg-white"
+                className="w-full border border-neutral-300 dark:border-neutral-700 rounded-md px-3 py-2 text-sm bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100"
               >
                 <option value="pending">En attente</option>
                 <option value="confirmed">Confirmée</option>
@@ -378,13 +384,13 @@ const AdminOrderModal = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-neutral-700 mb-1">
+              <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
                 Statut paiement
               </label>
               <select
                 value={paymentStatus}
                 onChange={(e) => setPaymentStatus(e.target.value as PaymentStatus)}
-                className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm bg-white"
+                className="w-full border border-neutral-300 dark:border-neutral-700 rounded-md px-3 py-2 text-sm bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100"
               >
                 <option value="paid">Payée</option>
                 <option value="pending">En attente</option>
@@ -394,7 +400,7 @@ const AdminOrderModal = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-neutral-700 mb-1">
+            <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
               Notes internes
             </label>
             <textarea
@@ -402,23 +408,23 @@ const AdminOrderModal = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Instructions livreur, remarques client..."
-              className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm"
+              className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-sm"
             />
           </div>
 
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-md">
+            <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs rounded-md">
               {error}
             </div>
           )}
 
-          <div className="pt-4 border-t border-neutral-200 flex items-center justify-between gap-3">
+          <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-3">
             {order ? (
               <button
                 type="button"
                 onClick={handleDelete}
                 disabled={saving}
-                className="px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 rounded-md inline-flex items-center gap-1.5"
+                className="px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md inline-flex items-center gap-1.5"
               >
                 <Trash2 size={14} />
                 Supprimer la commande
@@ -431,14 +437,14 @@ const AdminOrderModal = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-medium text-neutral-700 border border-neutral-300 rounded-md hover:bg-neutral-50"
+                className="px-4 py-2 text-xs font-medium text-neutral-700 dark:text-neutral-200 border border-neutral-300 dark:border-neutral-700 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800"
               >
                 Annuler
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 text-xs font-medium text-white bg-neutral-900 rounded-md hover:bg-neutral-800 inline-flex items-center gap-2 disabled:opacity-50"
+                className="px-5 py-2 text-xs font-medium text-white dark:text-neutral-950 bg-neutral-900 dark:bg-[#D4AF37] rounded-md hover:bg-neutral-800 dark:hover:bg-[#c49f2c] inline-flex items-center gap-2 disabled:opacity-50"
               >
                 <Save size={14} />
                 {saving ? 'Enregistrement...' : isNew ? 'Créer la commande' : 'Mettre à jour'}
