@@ -1,8 +1,13 @@
 import { motion, AnimatePresence } from 'motion/react';
-import { X, ShoppingBag, Check, Star } from 'lucide-react';
+import { X, ShoppingBag, Check, Star, ChevronLeft, ChevronRight, AlertTriangle } from 'lucide-react';
 import { Product } from '../types';
 import { useState, useEffect } from 'react';
 import { formatPrice } from '../utils/shopUtils';
+import {
+  formatRemainingStockLabel,
+  getProductLowStockThreshold,
+  getProductStockLevel,
+} from '../utils/stockUtils';
 
 interface ProductModalProps {
   product: Product | null;
@@ -13,6 +18,7 @@ interface ProductModalProps {
 const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [selectedColor, setSelectedColor] = useState<string>('');
+  const [activeImageIdx, setActiveImageIdx] = useState<number>(0);
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [added, setAdded] = useState(false);
 
@@ -20,6 +26,7 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
     if (product) {
       setSelectedSize(product.sizes?.[0] ?? '');
       setSelectedColor(product.colors?.[0]?.name ?? '');
+      setActiveImageIdx(0);
       setShowSizeGuide(false);
       setAdded(false);
     }
@@ -27,9 +34,18 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
 
   if (!product) return null;
 
+  const galleryImages =
+    product.images && product.images.length > 0 ? product.images : [product.image];
+  const currentImage = galleryImages[activeImageIdx] ?? product.image;
+
   const rating = product.rating ?? 5;
+  const stockLevel = getProductStockLevel(product, 10);
+  const lowThreshold = getProductLowStockThreshold(product);
+  const isOutOfStock = stockLevel <= 0;
+  const isLowStock = stockLevel > 0 && stockLevel <= lowThreshold;
 
   const handleAdd = () => {
+    if (isOutOfStock) return;
     onAddToCart(product, selectedSize || undefined, selectedColor || undefined);
     setAdded(true);
     setTimeout(() => setAdded(false), 1200);
@@ -54,13 +70,67 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
             className="fixed inset-0 m-auto w-[95vw] max-w-4xl h-fit max-h-[90vh] bg-off-white dark:bg-[#161616] text-charcoal dark:text-off-white border border-transparent dark:border-white/10 shadow-2xl z-[201] overflow-hidden flex flex-col md:flex-row"
           >
-            <div className="md:w-1/2 h-64 md:h-auto bg-white dark:bg-[#1E1E1E] overflow-hidden relative">
-              <img
-                src={product.image}
-                alt={product.name}
-                className="w-full h-full object-cover"
-                referrerPolicy="no-referrer"
-              />
+            <div className="md:w-1/2 h-72 md:h-auto bg-white dark:bg-[#1E1E1E] overflow-hidden relative flex flex-col">
+              <div className="relative flex-grow overflow-hidden">
+                <img
+                  src={currentImage}
+                  alt={product.name}
+                  className="w-full h-full object-cover transition-opacity duration-300"
+                  referrerPolicy="no-referrer"
+                />
+                {galleryImages.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveImageIdx((prev) =>
+                          prev === 0 ? galleryImages.length - 1 : prev - 1
+                        )
+                      }
+                      aria-label="Image précédente"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/85 dark:bg-[#161616]/85 text-charcoal dark:text-off-white flex items-center justify-center hover:bg-gold hover:text-white transition-colors"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveImageIdx((prev) => (prev + 1) % galleryImages.length)
+                      }
+                      aria-label="Image suivante"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/85 dark:bg-[#161616]/85 text-charcoal dark:text-off-white flex items-center justify-center hover:bg-gold hover:text-white transition-colors"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {galleryImages.length > 1 && (
+                <div className="flex items-center gap-2 p-3 bg-off-white dark:bg-[#141414] border-t border-charcoal/10 dark:border-white/10 overflow-x-auto">
+                  {galleryImages.map((imgUrl, idx) => (
+                    <button
+                      key={`${product.id}-thumb-${idx}`}
+                      type="button"
+                      onClick={() => setActiveImageIdx(idx)}
+                      aria-label={`Vue ${idx + 1}`}
+                      className={`w-12 h-12 shrink-0 overflow-hidden border-2 transition-all ${
+                        activeImageIdx === idx
+                          ? 'border-charcoal dark:border-gold scale-105'
+                          : 'border-transparent opacity-65 hover:opacity-100'
+                      }`}
+                    >
+                      <img
+                        src={imgUrl}
+                        alt={`${product.name} vue ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <button
                 onClick={onClose}
                 aria-label="Fermer"
@@ -99,7 +169,7 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
 
                 <h2 className="font-serif text-3xl md:text-4xl mb-4">{product.name}</h2>
 
-                <div className="flex items-baseline gap-3 mb-6">
+                <div className="flex items-baseline gap-3 mb-4">
                   <span className="text-2xl font-bold">{formatPrice(product.price)}</span>
                   {product.originalPrice && (
                     <span className="text-sm text-charcoal/40 dark:text-off-white/45 line-through">
@@ -107,6 +177,27 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
                     </span>
                   )}
                 </div>
+
+                {isOutOfStock ? (
+                  <div className="mb-5 px-3.5 py-2.5 border border-red-300 dark:border-red-800/80 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs font-semibold flex items-center gap-2">
+                    <AlertTriangle size={15} className="shrink-0" />
+                    <span>Rupture de stock — Article momentanément indisponible</span>
+                  </div>
+                ) : isLowStock ? (
+                  <div className="mb-5 px-3.5 py-2.5 border border-amber-400/60 dark:border-amber-600/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs flex items-center justify-between gap-2">
+                    <span className="font-semibold flex items-center gap-2">
+                      <AlertTriangle size={15} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                      {formatRemainingStockLabel(stockLevel)}
+                    </span>
+                    <span className="text-[10px] uppercase tracking-wider font-bold opacity-80">
+                      Stock limité
+                    </span>
+                  </div>
+                ) : (
+                  <div className="mb-5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                    En stock ({stockLevel} exemplaires disponibles)
+                  </div>
+                )}
 
                 <p className="text-charcoal/70 dark:text-off-white/75 leading-relaxed mb-8 font-light italic">
                   "{product.description}"
@@ -162,7 +253,12 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
                       {product.colors.map((color, idx) => (
                         <button
                           key={`${color.name}-${idx}`}
-                          onClick={() => setSelectedColor(color.name)}
+                          onClick={() => {
+                            setSelectedColor(color.name);
+                            if (idx < galleryImages.length) {
+                              setActiveImageIdx(idx);
+                            }
+                          }}
                           className={`w-8 h-8 rounded-full flex items-center justify-center border transition-all ${
                             selectedColor === color.name
                               ? 'border-charcoal dark:border-gold scale-110'
@@ -183,13 +279,18 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
 
               <button
                 onClick={handleAdd}
-                className={`w-full py-5 font-bold tracking-[0.2em] uppercase transition-all duration-500 flex items-center justify-center gap-3 active:scale-95 ${
-                  added
-                    ? 'bg-green-600 text-white'
-                    : 'bg-charcoal text-white dark:bg-off-white dark:text-charcoal hover:bg-gold hover:text-white dark:hover:bg-gold dark:hover:text-charcoal'
+                disabled={isOutOfStock}
+                className={`w-full py-5 font-bold tracking-[0.2em] uppercase transition-all duration-500 flex items-center justify-center gap-3 ${
+                  isOutOfStock
+                    ? 'bg-charcoal/20 dark:bg-white/10 text-charcoal/45 dark:text-off-white/45 cursor-not-allowed'
+                    : added
+                    ? 'bg-green-600 text-white active:scale-95'
+                    : 'bg-charcoal text-white dark:bg-off-white dark:text-charcoal hover:bg-gold hover:text-white dark:hover:bg-gold dark:hover:text-charcoal active:scale-95'
                 }`}
               >
-                {added ? (
+                {isOutOfStock ? (
+                  <>Rupture de stock</>
+                ) : added ? (
                   <>
                     <Check size={18} />
                     Ajouté au panier

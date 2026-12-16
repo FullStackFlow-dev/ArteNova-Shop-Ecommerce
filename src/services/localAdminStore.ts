@@ -1,5 +1,10 @@
 import { PRODUCTS, STORE_INFO } from '../constants';
 import {
+  computeStockAlert,
+  getProductLowStockThreshold,
+  getProductStockLevel,
+} from '../utils/stockUtils';
+import {
   ActiveSession,
   AdminCart,
   AdminOrder,
@@ -17,8 +22,8 @@ import {
 export const LOCAL_STORE_EVENT = 'artenova-local-store-updated';
 
 const KEYS = {
-  products: 'artenova_local_products_v1',
-  catalogs: 'artenova_local_catalogs_v1',
+  products: 'artenova_local_products_v3',
+  catalogs: 'artenova_local_catalogs_v3',
   orders: 'artenova_local_orders_v1',
   carts: 'artenova_local_carts_v1',
   users: 'artenova_local_users_v1',
@@ -56,25 +61,52 @@ export function hasLocalProductsOverride(): boolean {
 
 export function getDefaultSeededProducts(): Product[] {
   const now = new Date().toISOString();
-  return PRODUCTS.map((p, idx) => ({
-    ...p,
-    id: `prod-${p.id}`,
-    catalogId: p.isDeal
-      ? 'cat-offres-semaine'
-      : p.category === 'Chaussures'
-      ? 'cat-sneakers-dakar'
-      : 'cat-edition-2026',
-    sku: p.sku || `AN-${p.category.slice(0, 3).toUpperCase()}-${String(idx + 1).padStart(3, '0')}`,
-    stock: p.stock ?? (idx % 4 === 0 ? 4 : 18),
-    status: 'active' as ProductStatus,
-    createdAt: now,
-    updatedAt: now,
-  }));
+  return PRODUCTS.map((p, idx) => {
+    const stock = getProductStockLevel(p, idx % 4 === 0 ? 4 : 18);
+    const lowStockThreshold = getProductLowStockThreshold(p);
+    return {
+      ...p,
+      id: p.id.startsWith('prod-') ? p.id : `prod-${p.id}`,
+      catalogId:
+        p.catalogId ||
+        (p.isDeal
+          ? 'cat-offres-semaine'
+          : p.category === 'Chaussures'
+          ? 'cat-sneakers-urbain'
+          : p.category === 'Accessoires'
+          ? 'cat-maroquinerie-luxe'
+          : 'cat-tenues-senateur'),
+      sku: p.sku || `AN-${p.category.slice(0, 3).toUpperCase()}-${String(idx + 1).padStart(3, '0')}`,
+      images: p.images && p.images.length > 0 ? p.images : [p.image],
+      stock,
+      lowStockThreshold,
+      stockAlert: computeStockAlert(stock, lowStockThreshold),
+      status: p.status ?? ('active' as ProductStatus),
+      createdAt: p.createdAt ?? now,
+      updatedAt: p.updatedAt ?? now,
+    };
+  });
 }
 
 export function getLocalProducts(): Product[] {
   const saved = readJson<Product[] | null>(KEYS.products, null);
-  return saved ?? [];
+  if (!saved) return [];
+  return saved
+    .filter(
+      (p) =>
+        !/^prod-(prod-)?\d+$/.test(p.id) &&
+        !String(p.image ?? '').includes('images.unsplash.com')
+    )
+    .map((p) => {
+      const stock = getProductStockLevel(p);
+      const lowStockThreshold = getProductLowStockThreshold(p);
+      return {
+        ...p,
+        stock,
+        lowStockThreshold,
+        stockAlert: computeStockAlert(stock, lowStockThreshold),
+      };
+    });
 }
 
 export function setLocalProducts(products: Product[]): void {

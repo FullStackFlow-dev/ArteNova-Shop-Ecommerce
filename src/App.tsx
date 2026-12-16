@@ -4,8 +4,13 @@ import { User, onAuthStateChanged } from 'firebase/auth';
 import { collection, limit, onSnapshot, query, where } from 'firebase/firestore';
 import { ArrowRight, Instagram, Facebook, Twitter, Mail, Phone, Clock } from 'lucide-react';
 import { Category, Product, CartItem, Catalog, SeoGeoConfig, StoreSettings } from './types';
-import { PRODUCTS, BLOG_POSTS, STORE_INFO } from './constants';
+import { CURATED_CATALOGS, PRODUCTS, BLOG_POSTS, STORE_INFO } from './constants';
 import { validateEmail } from './utils/shopUtils';
+import {
+  computeStockAlert,
+  DEFAULT_LOW_STOCK_THRESHOLD,
+  getProductStockLevel,
+} from './utils/stockUtils';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import {
   DEFAULT_SEO_GEO_CONFIG,
@@ -63,7 +68,9 @@ export default function App() {
 
   // Live Firestore Catalog & SEO/GEO State
   const [liveProducts, setLiveProducts] = useState<Product[] | null>(null);
-  const [liveCatalogs, setLiveCatalogs] = useState<Catalog[]>([]);
+  const [liveCatalogs, setLiveCatalogs] = useState<Catalog[]>(() =>
+    CURATED_CATALOGS.map((c) => ({ ...c }))
+  );
   const [seoGeoConfig, setSeoGeoConfig] = useState<SeoGeoConfig>(DEFAULT_SEO_GEO_CONFIG);
   const [storeSettings, setStoreSettings] = useState<StoreSettings>({
     name: STORE_INFO.name,
@@ -143,7 +150,7 @@ export default function App() {
     const productsQuery = query(
       collection(db, 'products'),
       where('status', '==', 'active'),
-      limit(100)
+      limit(150)
     );
     const unsubProducts = onSnapshot(
       productsQuery,
@@ -156,31 +163,56 @@ export default function App() {
           setLiveProducts(null);
           return;
         }
-        setLiveProducts(
-          snap.docs.map((d) => {
-            const data = d.data();
-            return {
-              id: d.id,
-              name: String(data.name ?? ''),
-              category: data.category,
-              catalogId: data.catalogId ? String(data.catalogId) : undefined,
-              sku: data.sku ? String(data.sku) : undefined,
-              price: Number(data.price ?? 0),
-              originalPrice:
-                typeof data.originalPrice === 'number' ? data.originalPrice : undefined,
-              stock: typeof data.stock === 'number' ? data.stock : 10,
-              status: data.status,
-              isDeal: Boolean(data.isDeal),
-              rating: typeof data.rating === 'number' ? data.rating : 5,
-              image: String(data.image ?? ''),
-              description: String(data.description ?? ''),
-              sizes: Array.isArray(data.sizes) ? data.sizes : undefined,
-              colors: Array.isArray(data.colors) ? data.colors : undefined,
-              createdAt: timestampToIso(data.createdAt),
-              updatedAt: timestampToIso(data.updatedAt),
-            };
-          })
+        const mappedProducts: Product[] = snap.docs.map((d) => {
+          const data = d.data();
+          const images = Array.isArray(data.images)
+            ? data.images.map((item) => String(item)).filter(Boolean)
+            : undefined;
+          return {
+            id: d.id,
+            name: String(data.name ?? ''),
+            category: data.category,
+            catalogId: data.catalogId ? String(data.catalogId) : undefined,
+            sku: data.sku ? String(data.sku) : undefined,
+            price: Number(data.price ?? 0),
+            originalPrice:
+              typeof data.originalPrice === 'number' ? data.originalPrice : undefined,
+            stock: typeof data.stock === 'number' ? data.stock : 10,
+            lowStockThreshold:
+              typeof data.lowStockThreshold === 'number'
+                ? data.lowStockThreshold
+                : DEFAULT_LOW_STOCK_THRESHOLD,
+            stockAlert: computeStockAlert(
+              typeof data.stock === 'number' ? data.stock : 10,
+              typeof data.lowStockThreshold === 'number'
+                ? data.lowStockThreshold
+                : DEFAULT_LOW_STOCK_THRESHOLD
+            ),
+            status: data.status,
+            isDeal: Boolean(data.isDeal),
+            rating: typeof data.rating === 'number' ? data.rating : 5,
+            image: String(data.image ?? ''),
+            images: images && images.length > 0 ? images : undefined,
+            description: String(data.description ?? ''),
+            sizes: Array.isArray(data.sizes) ? data.sizes : undefined,
+            colors: Array.isArray(data.colors) ? data.colors : undefined,
+            createdAt: timestampToIso(data.createdAt),
+            updatedAt: timestampToIso(data.updatedAt),
+          };
+        });
+        const cleanedProducts = mappedProducts.filter(
+          (p) =>
+            !/^prod-(prod-)?\d+$/.test(p.id) &&
+            !p.image.includes('images.unsplash.com')
         );
+        const usesCuratedAssets = cleanedProducts.some((p) =>
+          p.image.startsWith('/assets/aistudio/')
+        );
+        if (!usesCuratedAssets) {
+          setLiveProducts(null);
+          return;
+        }
+        setLiveProducts(cleanedProducts);
       },
       (err) => handleFirestoreError(err, OperationType.LIST, 'products')
     );
@@ -188,11 +220,26 @@ export default function App() {
     const catalogsQuery = query(
       collection(db, 'catalogs'),
       where('status', '==', 'active'),
-      limit(20)
+      limit(30)
     );
     const unsubCatalogs = onSnapshot(
       catalogsQuery,
       (snap) => {
+        if (hasLocalCatalogsOverride()) {
+          setLiveCatalogs(getLocalCatalogs().filter((c) => c.status === 'active'));
+          return;
+        }
+        if (snap.empty) {
+          setLiveCatalogs(CURATED_CATALOGS.map((c) => ({ ...c })));
+          return;
+        }
+        const hasCuratedCatalogs = snap.docs.some((d) =>
+          ['cat-tenues-senateur', 'cat-costumes-blazers', 'cat-sneakers-urbain'].includes(d.id)
+        );
+        if (!hasCuratedCatalogs) {
+          setLiveCatalogs(CURATED_CATALOGS.map((c) => ({ ...c })));
+          return;
+        }
         setLiveCatalogs(
           snap.docs.map((d) => {
             const data = d.data();
@@ -391,7 +438,11 @@ export default function App() {
   const filteredProducts = useMemo(() => {
     return catalogProducts.filter((p) => {
       const matchCategory = activeCategory === 'Toutes' || p.category === activeCategory;
-      const matchCatalog = activeCatalogId === 'all' || p.catalogId === activeCatalogId;
+      const matchCatalog =
+        activeCatalogId === 'all' ||
+        (activeCatalogId === 'cat-offres-semaine'
+          ? p.catalogId === 'cat-offres-semaine' || p.isDeal
+          : p.catalogId === activeCatalogId);
       const matchSearch =
         p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         p.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -401,7 +452,39 @@ export default function App() {
     });
   }, [catalogProducts, activeCategory, activeCatalogId, searchTerm, showWishlistOnly, wishlist]);
 
+  const activeCatalog = useMemo(
+    () => liveCatalogs.find((c) => c.id === activeCatalogId) ?? null,
+    [liveCatalogs, activeCatalogId]
+  );
+
+  const handleCategoryChange = (cat: Category) => {
+    setActiveCategory(cat);
+    setActiveCatalogId('all');
+    if (showWishlistOnly) {
+      setShowWishlistOnly(false);
+    }
+  };
+
+  const handleResetFilters = () => {
+    setActiveCategory('Toutes');
+    setActiveCatalogId('all');
+    setSearchTerm('');
+    setShowWishlistOnly(false);
+  };
+
   const scrollToSection = (sectionId: string) => {
+    const needsDefaultSections =
+      sectionId === 'deals' || sectionId === 'about' || sectionId === 'blog';
+    if (needsDefaultSections) {
+      setActiveCategory('Toutes');
+      setActiveCatalogId('all');
+      setSearchTerm('');
+      setShowWishlistOnly(false);
+      setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+      return;
+    }
     const el = document.getElementById(sectionId);
     el?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -420,13 +503,25 @@ export default function App() {
   };
 
   const addToCart = (product: Product, selectedSize?: string, selectedColor?: string) => {
-    if (typeof product.stock === 'number' && product.stock <= 0) {
+    const availableStock = getProductStockLevel(product, 10);
+    if (availableStock <= 0) {
       showNotification(`${product.name} est actuellement en rupture de stock.`);
       return;
     }
 
     const resolvedSize = selectedSize ?? product.sizes?.[0];
     const resolvedColor = selectedColor ?? product.colors?.[0]?.name;
+
+    const currentInCartForProduct = cartItems
+      .filter((item) => item.id === product.id)
+      .reduce((sum, item) => sum + item.quantity, 0);
+
+    if (currentInCartForProduct >= availableStock) {
+      showNotification(
+        `Stock maximum atteint (${availableStock} exemplaire${availableStock > 1 ? 's' : ''} disponible${availableStock > 1 ? 's' : ''}) pour ${product.name}.`
+      );
+      return;
+    }
 
     setCartItems((prev) => {
       const existing = prev.find(
@@ -472,6 +567,9 @@ export default function App() {
     selectedSize?: string,
     selectedColor?: string
   ) => {
+    const liveProduct = catalogProducts.find((p) => p.id === id);
+    const maxStock = liveProduct ? getProductStockLevel(liveProduct, 99) : 99;
+
     setCartItems((prev) =>
       prev.map((item) => {
         if (
@@ -479,8 +577,12 @@ export default function App() {
           item.selectedSize === selectedSize &&
           item.selectedColor === selectedColor
         ) {
-          const newQty = Math.max(1, item.quantity + delta);
-          return { ...item, quantity: newQty };
+          const nextQty = Math.max(1, item.quantity + delta);
+          if (delta > 0 && nextQty > maxStock) {
+            showNotification(`Stock disponible limité à ${maxStock} exemplaire(s) pour ${item.name}.`);
+            return { ...item, quantity: Math.max(1, maxStock) };
+          }
+          return { ...item, quantity: nextQty };
         }
         return item;
       })
@@ -577,7 +679,7 @@ export default function App() {
         onOpenCart={() => setIsCartOpen(true)}
         onNavigateSection={scrollToSection}
         activeCategory={activeCategory}
-        setActiveCategory={setActiveCategory}
+        setActiveCategory={handleCategoryChange}
         searchTerm={searchTerm}
         setSearchTerm={setSearchTerm}
       />
@@ -656,33 +758,40 @@ export default function App() {
 
         {/* Product Grid Section */}
         <section id="shop-grid" className="py-24 container mx-auto px-6">
-          <div className="flex flex-col sm:flex-row justify-between sm:items-end gap-4 mb-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div>
-              <h2 className="font-serif text-4xl md:text-5xl mb-4">
+              <h2 className="font-serif text-4xl md:text-5xl mb-3">
                 {showWishlistOnly
                   ? 'Mes Favoris'
+                  : activeCatalog
+                  ? activeCatalog.name
                   : activeCategory !== 'Toutes'
                   ? activeCategory
                   : 'Toutes les collections'}
               </h2>
+              {activeCatalog?.description && !showWishlistOnly && (
+                <p className="text-sm text-charcoal/65 dark:text-off-white/70 font-light max-w-2xl mb-4">
+                  {activeCatalog.description}
+                </p>
+              )}
               <div className="w-20 h-1 bg-gold/50" />
             </div>
             <div className="flex items-center gap-4">
-              {showWishlistOnly && (
+              {!isDefaultView && (
                 <button
-                  onClick={() => setShowWishlistOnly(false)}
+                  onClick={handleResetFilters}
                   className="text-xs font-bold uppercase tracking-widest underline underline-offset-4 hover:text-gold"
                 >
                   Voir toute la boutique
                 </button>
               )}
               <p className="text-sm font-medium text-charcoal/40 dark:text-off-white/55 uppercase tracking-widest tabular-nums">
-                {filteredProducts.length} Produits
+                {filteredProducts.length} Produit{filteredProducts.length > 1 ? 's' : ''}
               </p>
             </div>
           </div>
 
-          {/* Live Catalog Filter Strip when catalogs exist in Firestore */}
+          {/* Curated & Live Catalog Filter Strip */}
           {liveCatalogs.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 mb-12">
               <button
@@ -693,21 +802,44 @@ export default function App() {
                     : 'bg-white dark:bg-[#181818] text-charcoal/70 dark:text-off-white/75 border-charcoal/15 dark:border-white/15 hover:border-gold'
                 }`}
               >
-                Tous les catalogues
+                Tous les catalogues ({catalogProducts.length})
               </button>
-              {liveCatalogs.map((cat) => (
-                <button
-                  key={cat.id}
-                  onClick={() => setActiveCatalogId(cat.id)}
-                  className={`px-4 py-2 text-[10px] font-bold uppercase tracking-[0.2em] border transition-colors ${
-                    activeCatalogId === cat.id
-                      ? 'bg-charcoal text-white border-charcoal dark:bg-gold dark:text-charcoal dark:border-gold'
-                      : 'bg-white dark:bg-[#181818] text-charcoal/70 dark:text-off-white/75 border-charcoal/15 dark:border-white/15 hover:border-gold'
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              ))}
+              {liveCatalogs.map((cat) => {
+                const catCount = catalogProducts.filter((p) =>
+                  cat.id === 'cat-offres-semaine'
+                    ? p.catalogId === 'cat-offres-semaine' || p.isDeal
+                    : p.catalogId === cat.id
+                ).length;
+                if (catCount === 0) return null;
+                return (
+                  <button
+                    key={cat.id}
+                    onClick={() => {
+                      setActiveCatalogId(cat.id);
+                      if (showWishlistOnly) setShowWishlistOnly(false);
+                      if (activeCategory !== 'Toutes') {
+                        const hasMatchInCategory = catalogProducts.some(
+                          (p) =>
+                            p.category === activeCategory &&
+                            (cat.id === 'cat-offres-semaine'
+                              ? p.catalogId === 'cat-offres-semaine' || p.isDeal
+                              : p.catalogId === cat.id)
+                        );
+                        if (!hasMatchInCategory) {
+                          setActiveCategory('Toutes');
+                        }
+                      }
+                    }}
+                    className={`px-4 py-2 text-[10px] font-bold uppercase tracking-[0.2em] border transition-colors ${
+                      activeCatalogId === cat.id
+                        ? 'bg-charcoal text-white border-charcoal dark:bg-gold dark:text-charcoal dark:border-gold'
+                        : 'bg-white dark:bg-[#181818] text-charcoal/70 dark:text-off-white/75 border-charcoal/15 dark:border-white/15 hover:border-gold'
+                    }`}
+                  >
+                    {cat.name} ({catCount})
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -938,7 +1070,7 @@ export default function App() {
                 <li>
                   <button
                     onClick={() => {
-                      setActiveCategory('Vêtements');
+                      handleCategoryChange('Vêtements');
                       scrollToSection('shop-grid');
                     }}
                     className="hover:text-gold transition-colors"
@@ -949,7 +1081,7 @@ export default function App() {
                 <li>
                   <button
                     onClick={() => {
-                      setActiveCategory('Chaussures');
+                      handleCategoryChange('Chaussures');
                       scrollToSection('shop-grid');
                     }}
                     className="hover:text-gold transition-colors"
@@ -960,7 +1092,7 @@ export default function App() {
                 <li>
                   <button
                     onClick={() => {
-                      setActiveCategory('Accessoires');
+                      handleCategoryChange('Accessoires');
                       scrollToSection('shop-grid');
                     }}
                     className="hover:text-gold transition-colors"
@@ -970,10 +1102,7 @@ export default function App() {
                 </li>
                 <li>
                   <button
-                    onClick={() => {
-                      setActiveCategory('Toutes');
-                      scrollToSection('deals');
-                    }}
+                    onClick={() => scrollToSection('deals')}
                     className="hover:text-gold transition-colors"
                   >
                     Offres de la semaine

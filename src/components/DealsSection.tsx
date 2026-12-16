@@ -3,6 +3,11 @@ import { motion } from 'motion/react';
 import { Clock, Plus, Eye } from 'lucide-react';
 import { Product } from '../types';
 import { formatPrice } from '../utils/shopUtils';
+import {
+  formatRemainingStockLabel,
+  getProductLowStockThreshold,
+  getProductStockLevel,
+} from '../utils/stockUtils';
 
 interface DealsSectionProps {
   deals: Product[];
@@ -96,6 +101,11 @@ const DealsSection = ({ deals, onAddToCart, onViewDetails }: DealsSectionProps) 
               ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
               : 20;
 
+            const stockLevel = getProductStockLevel(product, 10);
+            const lowThreshold = getProductLowStockThreshold(product);
+            const isOutOfStock = stockLevel <= 0;
+            const isLowStock = stockLevel > 0 && stockLevel <= lowThreshold;
+
             return (
               <motion.div
                 key={`${product.id}-${index}`}
@@ -109,11 +119,17 @@ const DealsSection = ({ deals, onAddToCart, onViewDetails }: DealsSectionProps) 
                   <img
                     src={product.image}
                     alt={product.name}
-                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    className={`w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 ${
+                      isOutOfStock ? 'opacity-50 grayscale' : ''
+                    }`}
                     referrerPolicy="no-referrer"
                   />
-                  <span className="absolute top-4 left-4 bg-gold text-charcoal px-3 py-1 text-[10px] font-bold tracking-[0.2em] uppercase">
-                    -{discountPercent}%
+                  <span
+                    className={`absolute top-4 left-4 px-3 py-1 text-[10px] font-bold tracking-[0.2em] uppercase ${
+                      isOutOfStock ? 'bg-red-600 text-white' : 'bg-gold text-charcoal'
+                    }`}
+                  >
+                    {isOutOfStock ? 'Rupture' : `-${discountPercent}%`}
                   </span>
                   <div className="absolute inset-0 bg-charcoal/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center gap-3">
                     <button
@@ -123,13 +139,15 @@ const DealsSection = ({ deals, onAddToCart, onViewDetails }: DealsSectionProps) 
                     >
                       <Eye size={17} />
                     </button>
-                    <button
-                      onClick={() => onAddToCart(product)}
-                      aria-label={`Ajouter ${product.name} au panier`}
-                      className="w-11 h-11 bg-white text-charcoal rounded-full flex items-center justify-center hover:bg-gold hover:text-white transition-colors"
-                    >
-                      <Plus size={17} />
-                    </button>
+                    {!isOutOfStock && (
+                      <button
+                        onClick={() => onAddToCart(product)}
+                        aria-label={`Ajouter ${product.name} au panier`}
+                        className="w-11 h-11 bg-white text-charcoal rounded-full flex items-center justify-center hover:bg-gold hover:text-white transition-colors"
+                      >
+                        <Plus size={17} />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -142,14 +160,21 @@ const DealsSection = ({ deals, onAddToCart, onViewDetails }: DealsSectionProps) 
                       {product.name}
                     </h3>
                   </div>
-                  <div className="flex items-baseline gap-3">
-                    <span className="font-bold text-base text-gold">
-                      {formatPrice(product.price)}
-                    </span>
-                    {product.originalPrice && (
-                      <span className="text-xs text-off-white/40 line-through">
-                        {formatPrice(product.originalPrice)}
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline gap-3">
+                      <span className="font-bold text-base text-gold">
+                        {formatPrice(product.price)}
                       </span>
+                      {product.originalPrice && (
+                        <span className="text-xs text-off-white/40 line-through">
+                          {formatPrice(product.originalPrice)}
+                        </span>
+                      )}
+                    </div>
+                    {isLowStock && (
+                      <p className="text-[10px] font-semibold tracking-wider text-amber-300 border-l-2 border-amber-400 pl-2">
+                        {formatRemainingStockLabel(stockLevel)}
+                      </p>
                     )}
                   </div>
                 </div>

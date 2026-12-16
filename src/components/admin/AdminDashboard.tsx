@@ -40,14 +40,22 @@ import {
   AdminOrder,
   AnalyticsEvent,
   Catalog,
+  Category,
   OrderStatus,
   Product,
   SeoGeoConfig,
   StoreSettings,
   UserProfile,
 } from '../../types';
-import { STORE_INFO } from '../../constants';
+import { PRODUCTS, STORE_INFO } from '../../constants';
 import { formatPrice } from '../../utils/shopUtils';
+import {
+  computeStockAlert,
+  DEFAULT_LOW_STOCK_THRESHOLD,
+  getProductLowStockThreshold,
+  getProductStockLevel,
+  isProductAtOrBelowThreshold,
+} from '../../utils/stockUtils';
 import {
   DEFAULT_SEO_GEO_CONFIG,
   INITIAL_CATALOGS,
@@ -173,7 +181,11 @@ const AdminDashboard = ({
   });
 
   // Filters
-  const [productFilter, setProductFilter] = useState<'all' | 'active' | 'draft' | 'deleted'>('all');
+  const [productFilter, setProductFilter] = useState<
+    'all' | 'active' | 'draft' | 'low_stock' | 'deleted'
+  >('all');
+  const [productCategoryFilter, setProductCategoryFilter] = useState<Category>('Toutes');
+  const [productCatalogFilter, setProductCatalogFilter] = useState<string>('all');
   const [productSearch, setProductSearch] = useState('');
   const [inventoryFilter, setInventoryFilter] = useState<'all' | 'low' | 'out'>('all');
   const [inventorySearch, setInventorySearch] = useState('');
@@ -224,7 +236,7 @@ const AdminDashboard = ({
     setLoading(true);
 
     const unsubProducts = onSnapshot(
-      query(collection(db, 'products'), orderBy('updatedAt', 'desc'), limit(100)),
+      query(collection(db, 'products'), orderBy('updatedAt', 'desc'), limit(150)),
       (snap) => {
         if (!isAdmin && hasLocalProductsOverride()) {
           setProducts(getLocalProducts());
@@ -238,6 +250,9 @@ const AdminDashboard = ({
         }
         const list: Product[] = snap.docs.map((d) => {
           const data = d.data();
+          const images = Array.isArray(data.images)
+            ? data.images.map((item) => String(item)).filter(Boolean)
+            : undefined;
           return {
             id: d.id,
             name: String(data.name ?? ''),
@@ -248,10 +263,21 @@ const AdminDashboard = ({
             originalPrice:
               typeof data.originalPrice === 'number' ? data.originalPrice : undefined,
             stock: typeof data.stock === 'number' ? data.stock : 0,
+            lowStockThreshold:
+              typeof data.lowStockThreshold === 'number'
+                ? data.lowStockThreshold
+                : DEFAULT_LOW_STOCK_THRESHOLD,
+            stockAlert: computeStockAlert(
+              typeof data.stock === 'number' ? data.stock : 0,
+              typeof data.lowStockThreshold === 'number'
+                ? data.lowStockThreshold
+                : DEFAULT_LOW_STOCK_THRESHOLD
+            ),
             status: data.status ?? 'active',
             isDeal: Boolean(data.isDeal),
             rating: typeof data.rating === 'number' ? data.rating : 5,
             image: String(data.image ?? ''),
+            images: images && images.length > 0 ? images : undefined,
             description: String(data.description ?? ''),
             sizes: Array.isArray(data.sizes) ? data.sizes : undefined,
             colors: Array.isArray(data.colors) ? data.colors : undefined,
@@ -260,7 +286,20 @@ const AdminDashboard = ({
             deletedAt: timestampToIso(data.deletedAt),
           };
         });
-        setProducts(list);
+        const cleanedList = list.filter(
+          (p) =>
+            !/^prod-(prod-)?\d+$/.test(p.id) &&
+            !p.image.includes('images.unsplash.com')
+        );
+        const usesCuratedAssets = cleanedList.some((p) =>
+          p.image.startsWith('/assets/aistudio/')
+        );
+        if (!usesCuratedAssets && !hasLocalProductsOverride()) {
+          setProducts(getDefaultSeededProducts());
+          setLoading(false);
+          return;
+        }
+        setProducts(cleanedList);
         setLoading(false);
       },
       () => {
@@ -282,6 +321,13 @@ const AdminDashboard = ({
               ? getLocalCatalogs()
               : INITIAL_CATALOGS.map((c) => ({ ...c }))
           );
+          return;
+        }
+        const hasCuratedCatalogs = snap.docs.some((d) =>
+          ['cat-tenues-senateur', 'cat-costumes-blazers', 'cat-sneakers-urbain'].includes(d.id)
+        );
+        if (!hasCuratedCatalogs && !hasLocalCatalogsOverride()) {
+          setCatalogs(INITIAL_CATALOGS.map((c) => ({ ...c })));
           return;
         }
         setCatalogs(
@@ -511,8 +557,48 @@ const AdminDashboard = ({
     [products]
   );
   const lowStockProducts = useMemo(
-    () => activeProducts.filter((p) => (p.stock ?? 0) <= 5),
+    () => activeProducts.filter((p) => isProductAtOrBelowThreshold(p)),
     [activeProducts]
+  );
+  const catalogThresholdSummaries = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        linkedCount: number;
+        alertProducts: Product[];
+        outCount: number;
+        lowOnlyCount: number;
+        lowestStock: number | null;
+      }
+    >();
+    catalogs.forEach((cat) => {
+      const linked = activeProducts.filter((p) =>
+        cat.id === 'cat-offres-semaine'
+          ? p.catalogId === 'cat-offres-semaine' || p.isDeal
+          : p.catalogId === cat.id
+      );
+      const alertProducts = linked.filter((p) => isProductAtOrBelowThreshold(p));
+      const outCount = alertProducts.filter((p) => getProductStockLevel(p, 0) <= 0).length;
+      const lowestStock =
+        alertProducts.length > 0
+          ? Math.min(...alertProducts.map((p) => getProductStockLevel(p, 0)))
+          : null;
+      map.set(cat.id, {
+        linkedCount: linked.length,
+        alertProducts,
+        outCount,
+        lowOnlyCount: alertProducts.length - outCount,
+        lowestStock,
+      });
+    });
+    return map;
+  }, [catalogs, activeProducts]);
+  const impactedCatalogsCount = useMemo(
+    () =>
+      Array.from(catalogThresholdSummaries.values()).filter(
+        (entry) => entry.alertProducts.length > 0
+      ).length,
+    [catalogThresholdSummaries]
   );
   const pendingOrdersCount = useMemo(
     () => orders.filter((o) => o.status === 'pending').length,
@@ -539,27 +625,53 @@ const AdminDashboard = ({
   }, [activeSessions]);
 
   // Filtered lists
+  const catalogNameById = useMemo(
+    () => new Map(catalogs.map((c) => [c.id, c.name])),
+    [catalogs]
+  );
+
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
-      const statusMatch = productFilter === 'all' ? true : p.status === productFilter;
+      const statusMatch =
+        productFilter === 'all'
+          ? true
+          : productFilter === 'low_stock'
+          ? isProductAtOrBelowThreshold(p)
+          : p.status === productFilter;
+      const categoryMatch =
+        productCategoryFilter === 'Toutes' || p.category === productCategoryFilter;
+      const catalogMatch =
+        productCatalogFilter === 'all' ||
+        (productCatalogFilter === 'cat-offres-semaine'
+          ? p.catalogId === 'cat-offres-semaine' || p.isDeal
+          : p.catalogId === productCatalogFilter);
       const q = productSearch.toLowerCase();
       const searchMatch =
         !q ||
         p.name.toLowerCase().includes(q) ||
         (p.sku ?? '').toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q);
-      return statusMatch && searchMatch;
+        p.category.toLowerCase().includes(q) ||
+        (p.catalogId ? (catalogNameById.get(p.catalogId) ?? '').toLowerCase().includes(q) : false);
+      return statusMatch && categoryMatch && catalogMatch && searchMatch;
     });
-  }, [products, productFilter, productSearch]);
+  }, [
+    products,
+    productFilter,
+    productCategoryFilter,
+    productCatalogFilter,
+    productSearch,
+    catalogNameById,
+  ]);
 
   const filteredInventory = useMemo(() => {
     return activeProducts.filter((p) => {
-      const stockVal = p.stock ?? 0;
+      const stockVal = getProductStockLevel(p, 0);
+      const thresholdVal = getProductLowStockThreshold(p);
       const filterMatch =
         inventoryFilter === 'all'
           ? true
           : inventoryFilter === 'low'
-          ? stockVal > 0 && stockVal <= 5
+          ? stockVal > 0 && stockVal <= thresholdVal
           : stockVal === 0;
       const q = inventorySearch.toLowerCase();
       const searchMatch =
@@ -596,8 +708,20 @@ const AdminDashboard = ({
   const handleSeedCatalog = async () => {
     setSeeding(true);
     try {
-      await seedStoreDataToFirestore();
-      onNotify('Catalogue initial et collections synchronisés dans Firestore.');
+      const res = await seedStoreDataToFirestore();
+      if (res.syncedToFirestore) {
+        onNotify(
+          `Synchronisé dans Firestore : ${res.catalogCount} catalogues, ${res.productCount} produits${
+            res.removedLegacyCount > 0
+              ? ` (${res.removedLegacyCount} anciens produits supprimés)`
+              : ''
+          }.`
+        );
+      } else {
+        onNotify(
+          `Collections mises à jour localement (${res.catalogCount} catalogues, ${res.productCount} produits). Connectez-vous via Google dans la boutique pour écrire dans Firestore.`
+        );
+      }
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Erreur lors de la synchronisation.');
     } finally {
@@ -806,9 +930,9 @@ const AdminDashboard = ({
                       Base Firestore prête — catalogue initial non synchronisé
                     </h2>
                     <p className="text-xs text-neutral-600 dark:text-neutral-300">
-                      Importez en un clic les 21 produits et 4 catalogues d’ArtéNova Shop dans
-                      Firestore pour les modifier, gérer leurs stocks et supprimer/restaurer des
-                      articles.
+                      Importez en un clic les {PRODUCTS.length} produits et{' '}
+                      {INITIAL_CATALOGS.length} catalogues d’ArtéNova Shop dans Firestore pour les
+                      modifier, gérer leurs stocks et supprimer/restaurer des articles.
                     </p>
                   </div>
                   <button
@@ -1035,6 +1159,10 @@ const AdminDashboard = ({
                         id: 'draft',
                         label: `Brouillons (${products.filter((p) => p.status === 'draft').length})`,
                       },
+                      {
+                        id: 'low_stock',
+                        label: `Seuil ≤ 5 (${lowStockProducts.length})`,
+                      },
                       { id: 'deleted', label: `Supprimés (${deletedProducts.length})` },
                     ] as const
                   ).map((tab) => (
@@ -1044,6 +1172,8 @@ const AdminDashboard = ({
                       className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
                         productFilter === tab.id
                           ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-xs'
+                          : tab.id === 'low_stock' && lowStockProducts.length > 0
+                          ? 'text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300'
                           : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
                       }`}
                     >
@@ -1052,7 +1182,33 @@ const AdminDashboard = ({
                   ))}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={productCategoryFilter}
+                    onChange={(e) => setProductCategoryFilter(e.target.value as Category)}
+                    aria-label="Filtrer par catégorie"
+                    className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-2.5 py-1.5 text-xs focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
+                  >
+                    <option value="Toutes">Toutes catégories</option>
+                    <option value="Vêtements">Vêtements</option>
+                    <option value="Chaussures">Chaussures</option>
+                    <option value="Accessoires">Accessoires</option>
+                  </select>
+
+                  <select
+                    value={productCatalogFilter}
+                    onChange={(e) => setProductCatalogFilter(e.target.value)}
+                    aria-label="Filtrer par collection"
+                    className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-2.5 py-1.5 text-xs max-w-[210px] focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
+                  >
+                    <option value="all">Tous les catalogues</option>
+                    {catalogs.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
+
                   <div className="relative">
                     <Search
                       size={14}
@@ -1063,7 +1219,7 @@ const AdminDashboard = ({
                       value={productSearch}
                       onChange={(e) => setProductSearch(e.target.value)}
                       placeholder="Rechercher produit ou SKU..."
-                      className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 rounded-md pl-8 pr-3 py-1.5 text-xs w-60 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
+                      className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 rounded-md pl-8 pr-3 py-1.5 text-xs w-52 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                     />
                   </div>
                 </div>
@@ -1078,8 +1234,23 @@ const AdminDashboard = ({
                   <p className="text-sm text-neutral-600 dark:text-neutral-400">
                     {productFilter === 'deleted'
                       ? 'Aucun produit dans la corbeille.'
-                      : 'Aucun produit trouvé.'}
+                      : 'Aucun produit trouvé pour ces filtres.'}
                   </p>
+                  {(productCategoryFilter !== 'Toutes' ||
+                    productCatalogFilter !== 'all' ||
+                    productSearch !== '') && (
+                    <button
+                      onClick={() => {
+                        setProductFilter('all');
+                        setProductCategoryFilter('Toutes');
+                        setProductCatalogFilter('all');
+                        setProductSearch('');
+                      }}
+                      className="px-4 py-2 border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 text-xs font-medium rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                    >
+                      Réinitialiser les filtres
+                    </button>
+                  )}
                   {products.length === 0 && (
                     <button
                       onClick={handleSeedCatalog}
@@ -1095,7 +1266,7 @@ const AdminDashboard = ({
                     <thead className="bg-neutral-50 dark:bg-neutral-900/80 border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
                       <tr>
                         <th className="py-3 px-4 font-medium">Produit</th>
-                        <th className="py-3 px-4 font-medium">Catégorie</th>
+                        <th className="py-3 px-4 font-medium">Catégorie & Collection</th>
                         <th className="py-3 px-4 font-medium">Statut</th>
                         <th className="py-3 px-4 font-medium text-right">Stock</th>
                         <th className="py-3 px-4 font-medium text-right">Prix</th>
@@ -1103,16 +1274,31 @@ const AdminDashboard = ({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                      {filteredProducts.map((product) => (
+                      {filteredProducts.map((product) => {
+                        const galleryCount =
+                          product.images && product.images.length > 1
+                            ? product.images.length
+                            : 0;
+                        const catalogName = product.catalogId
+                          ? catalogNameById.get(product.catalogId)
+                          : undefined;
+                        return (
                         <tr key={product.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors">
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-3">
-                              <img
-                                src={product.image}
-                                alt={product.name}
-                                className="w-10 h-10 object-cover bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 shrink-0"
-                                referrerPolicy="no-referrer"
-                              />
+                              <div className="relative shrink-0">
+                                <img
+                                  src={product.image}
+                                  alt={product.name}
+                                  className="w-10 h-10 object-cover bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700"
+                                  referrerPolicy="no-referrer"
+                                />
+                                {galleryCount > 0 && (
+                                  <span className="absolute -bottom-1 -right-1 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 text-[9px] font-bold px-1 rounded tabular-nums">
+                                    {galleryCount}
+                                  </span>
+                                )}
+                              </div>
                               <div className="min-w-0">
                                 <div className="font-medium text-neutral-900 dark:text-neutral-100 truncate max-w-[240px]">
                                   {product.name}
@@ -1124,7 +1310,14 @@ const AdminDashboard = ({
                             </div>
                           </td>
                           <td className="py-3 px-4 text-neutral-600 dark:text-neutral-300">
-                            {product.category}
+                            <div className="font-medium text-neutral-800 dark:text-neutral-200">
+                              {product.category}
+                            </div>
+                            {catalogName && (
+                              <div className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate max-w-[180px]">
+                                {catalogName}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-4">
                             {product.status === 'active' && (
@@ -1145,14 +1338,21 @@ const AdminDashboard = ({
                           </td>
                           <td
                             className={`py-3 px-4 text-right tabular-nums font-medium ${
-                              (product.stock ?? 0) === 0
+                              getProductStockLevel(product, 0) === 0
                                 ? 'text-red-600 dark:text-red-400'
-                                : (product.stock ?? 0) <= 5
+                                : isProductAtOrBelowThreshold(product)
                                 ? 'text-amber-700 dark:text-amber-400'
                                 : 'text-neutral-900 dark:text-neutral-100'
                             }`}
                           >
-                            {product.stock ?? 0} en stock
+                            <div>{getProductStockLevel(product, 0)} en stock</div>
+                            {product.status !== 'deleted' && isProductAtOrBelowThreshold(product) && (
+                              <div className="text-[10px] font-semibold">
+                                {getProductStockLevel(product, 0) === 0
+                                  ? 'Rupture'
+                                  : `Seuil ≤ ${getProductLowStockThreshold(product)} atteint`}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-4 text-right tabular-nums font-semibold text-neutral-900 dark:text-neutral-100">
                             {formatPrice(product.price)}
@@ -1211,7 +1411,8 @@ const AdminDashboard = ({
                             </div>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1229,15 +1430,17 @@ const AdminDashboard = ({
                       { id: 'all', label: `Tous (${activeProducts.length})` },
                       {
                         id: 'low',
-                        label: `Stock faible (${
-                          activeProducts.filter((p) => (p.stock ?? 0) > 0 && (p.stock ?? 0) <= 5)
-                            .length
+                        label: `Seuil ≤ 5 (${
+                          activeProducts.filter((p) => {
+                            const s = getProductStockLevel(p, 0);
+                            return s > 0 && s <= getProductLowStockThreshold(p);
+                          }).length
                         })`,
                       },
                       {
                         id: 'out',
                         label: `Rupture (${
-                          activeProducts.filter((p) => (p.stock ?? 0) === 0).length
+                          activeProducts.filter((p) => getProductStockLevel(p, 0) === 0).length
                         })`,
                       },
                     ] as const
@@ -1277,15 +1480,27 @@ const AdminDashboard = ({
                     <tr>
                       <th className="py-3 px-4 font-medium">Produit</th>
                       <th className="py-3 px-4 font-medium">SKU</th>
-                      <th className="py-3 px-4 font-medium">État</th>
+                      <th className="py-3 px-4 font-medium">État (seuil)</th>
                       <th className="py-3 px-4 font-medium text-right">Stock actuel</th>
                       <th className="py-3 px-4 font-medium text-right">Ajustement rapide</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                     {filteredInventory.map((product) => {
-                      const currentStock = product.stock ?? 0;
+                      const currentStock = getProductStockLevel(product, 0);
+                      const threshold = getProductLowStockThreshold(product);
                       const draftVal = stockDrafts[product.id] ?? currentStock;
+                      const notifyStockChange = (nextStock: number) => {
+                        if (nextStock === 0) {
+                          onNotify(`Rupture de stock enregistrée pour ${product.name}.`);
+                        } else if (nextStock <= threshold) {
+                          onNotify(
+                            `Seuil critique (≤ ${threshold}) déclenché : ${nextStock} restant(s) pour ${product.name}.`
+                          );
+                        } else {
+                          onNotify(`Stock mis à jour (${product.name} : ${nextStock} en stock).`);
+                        }
+                      };
                       return (
                         <tr key={product.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors">
                           <td className="py-3 px-4 font-medium text-neutral-900 dark:text-neutral-100">
@@ -1298,17 +1513,17 @@ const AdminDashboard = ({
                             {currentStock === 0 ? (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300 text-[11px] font-medium">
                                 <AlertTriangle size={11} />
-                                Rupture
+                                Rupture (seuil {threshold})
                               </span>
-                            ) : currentStock <= 5 ? (
+                            ) : currentStock <= threshold ? (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[11px] font-medium">
                                 <AlertTriangle size={11} />
-                                Stock faible
+                                Seuil ≤ {threshold} ({currentStock} restant{currentStock > 1 ? 's' : ''})
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-[11px] font-medium">
                                 <CheckCircle2 size={11} />
-                                Disponible
+                                Disponible (seuil {threshold})
                               </span>
                             )}
                           </td>
@@ -1319,8 +1534,9 @@ const AdminDashboard = ({
                             <div className="inline-flex items-center gap-1.5">
                               <button
                                 onClick={async () => {
-                                  await adjustProductStock(product.id, Math.max(0, currentStock - 1));
-                                  onNotify(`Stock mis à jour (${product.name})`);
+                                  const next = Math.max(0, currentStock - 1);
+                                  await adjustProductStock(product.id, next, threshold);
+                                  notifyStockChange(next);
                                 }}
                                 className="p-1.5 border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800"
                                 aria-label="Diminuer le stock"
@@ -1341,8 +1557,9 @@ const AdminDashboard = ({
                               />
                               <button
                                 onClick={async () => {
-                                  await adjustProductStock(product.id, currentStock + 1);
-                                  onNotify(`Stock mis à jour (${product.name})`);
+                                  const next = currentStock + 1;
+                                  await adjustProductStock(product.id, next, threshold);
+                                  notifyStockChange(next);
                                 }}
                                 className="p-1.5 border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800"
                                 aria-label="Augmenter le stock"
@@ -1352,8 +1569,8 @@ const AdminDashboard = ({
                               {draftVal !== currentStock && (
                                 <button
                                   onClick={async () => {
-                                    await adjustProductStock(product.id, draftVal);
-                                    onNotify(`Stock de ${product.name} défini à ${draftVal}.`);
+                                    await adjustProductStock(product.id, draftVal, threshold);
+                                    notifyStockChange(draftVal);
                                   }}
                                   className="px-2.5 py-1 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 rounded text-[11px] font-medium"
                                 >
@@ -1374,26 +1591,65 @@ const AdminDashboard = ({
           {/* ==================== CATALOGS ==================== */}
           {activeTab === 'catalogs' && (
             <div className="space-y-4">
-              <div className="flex justify-between items-center gap-4">
+              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
                 <div>
                   <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-                    Catalogues & Collections
+                    Catalogues & Collections ({catalogs.length})
                   </h2>
                   <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                    Organisez vos produits en collections éditoriales et campagnes.
+                    Organisez vos produits en collections éditoriales et campagnes. Cliquez sur un
+                    compteur pour afficher ses articles.
                   </p>
                 </div>
-                <button
-                  onClick={() => {
-                    setEditingCatalog(null);
-                    setCatalogModalOpen(true);
-                  }}
-                  className="px-4 py-2 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 text-xs font-medium rounded-md hover:bg-neutral-800 dark:hover:bg-[#E5C158] inline-flex items-center gap-2 shrink-0"
-                >
-                  <Plus size={14} />
-                  Nouveau catalogue
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    onClick={handleSeedCatalog}
+                    disabled={seeding}
+                    className="px-3.5 py-2 border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-100 text-xs font-medium rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800 inline-flex items-center gap-2"
+                  >
+                    <Database size={14} />
+                    {seeding ? 'Synchronisation...' : 'Synchroniser les collections'}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setEditingCatalog(null);
+                      setCatalogModalOpen(true);
+                    }}
+                    className="px-4 py-2 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 text-xs font-medium rounded-md hover:bg-neutral-800 dark:hover:bg-[#E5C158] inline-flex items-center gap-2"
+                  >
+                    <Plus size={14} />
+                    Nouveau catalogue
+                  </button>
+                </div>
               </div>
+
+              {lowStockProducts.length > 0 && (
+                <div className="bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-800 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start sm:items-center gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+                    <AlertTriangle size={16} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+                    <div>
+                      <span className="font-semibold">
+                        Signalement seuil minimum (≤ {DEFAULT_LOW_STOCK_THRESHOLD} unités) :
+                      </span>{' '}
+                      {lowStockProducts.length} article{lowStockProducts.length > 1 ? 's' : ''} sous
+                      ou au seuil réparti{impactedCatalogsCount > 1 ? 's' : ''} sur{' '}
+                      {impactedCatalogsCount} catalogue{impactedCatalogsCount > 1 ? 's' : ''}.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProductFilter('low_stock');
+                      setProductCategoryFilter('Toutes');
+                      setProductCatalogFilter('all');
+                      setActiveTab('products');
+                    }}
+                    className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-medium rounded whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    Voir les {lowStockProducts.length} article{lowStockProducts.length > 1 ? 's' : ''} en alerte
+                  </button>
+                </div>
+              )}
 
               <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -1402,6 +1658,7 @@ const AdminDashboard = ({
                       <th className="py-3 px-4 font-medium">Nom du catalogue</th>
                       <th className="py-3 px-4 font-medium">Slug</th>
                       <th className="py-3 px-4 font-medium">Produits liés</th>
+                      <th className="py-3 px-4 font-medium">Signalement seuil (≤ 5)</th>
                       <th className="py-3 px-4 font-medium">Statut</th>
                       <th className="py-3 px-4 font-medium text-right">Actions</th>
                     </tr>
@@ -1409,22 +1666,37 @@ const AdminDashboard = ({
                   <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                     {catalogs.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="py-10 text-center text-neutral-500 dark:text-neutral-400">
+                        <td colSpan={6} className="py-10 text-center text-neutral-500 dark:text-neutral-400">
                           Aucun catalogue créé. Cliquez sur « Nouveau catalogue » ou synchronisez le
                           catalogue initial.
                         </td>
                       </tr>
                     ) : (
                       catalogs.map((cat) => {
-                        const linkedCount = activeProducts.filter(
-                          (p) => p.catalogId === cat.id
-                        ).length;
+                        const summary = catalogThresholdSummaries.get(cat.id) ?? {
+                          linkedCount: 0,
+                          alertProducts: [],
+                          outCount: 0,
+                          lowOnlyCount: 0,
+                          lowestStock: null,
+                        };
+                        const linkedCount = summary.linkedCount;
+                        const alertCount = summary.alertProducts.length;
                         return (
                           <tr key={cat.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors">
                             <td className="py-3 px-4">
-                              <div className="font-medium text-neutral-900 dark:text-neutral-100">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setProductFilter('all');
+                                  setProductCategoryFilter('Toutes');
+                                  setProductCatalogFilter(cat.id);
+                                  setActiveTab('products');
+                                }}
+                                className="font-medium text-left text-neutral-900 dark:text-neutral-100 hover:text-[#D4AF37] transition-colors"
+                              >
                                 {cat.name}
-                              </div>
+                              </button>
                               {cat.description && (
                                 <div className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate max-w-md">
                                   {cat.description}
@@ -1434,8 +1706,74 @@ const AdminDashboard = ({
                             <td className="py-3 px-4 font-mono text-neutral-500 dark:text-neutral-400">
                               {cat.slug}
                             </td>
-                            <td className="py-3 px-4 tabular-nums font-medium text-neutral-900 dark:text-neutral-100">
-                              {linkedCount}
+                            <td className="py-3 px-4">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setProductFilter('all');
+                                  setProductCategoryFilter('Toutes');
+                                  setProductCatalogFilter(cat.id);
+                                  setActiveTab('products');
+                                }}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 hover:border-[#D4AF37] tabular-nums font-medium text-neutral-900 dark:text-neutral-100 transition-colors"
+                                title={`Voir les ${linkedCount} articles de ${cat.name}`}
+                              >
+                                <span>{linkedCount}</span>
+                                <span className="text-[10px] text-neutral-500 dark:text-neutral-400">
+                                  article{linkedCount > 1 ? 's' : ''}
+                                </span>
+                              </button>
+                            </td>
+                            <td className="py-3 px-4">
+                              {alertCount > 0 ? (
+                                <div className="space-y-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setProductFilter('low_stock');
+                                      setProductCategoryFilter('Toutes');
+                                      setProductCatalogFilter(cat.id);
+                                      setActiveTab('products');
+                                    }}
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[11px] font-semibold tabular-nums transition-colors ${
+                                      summary.outCount > 0
+                                        ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300'
+                                        : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                                    }`}
+                                    title="Afficher les articles en alerte dans cette collection"
+                                  >
+                                    <AlertTriangle size={12} className="shrink-0" />
+                                    <span>
+                                      Seuil ≤ {DEFAULT_LOW_STOCK_THRESHOLD} : {alertCount} article
+                                      {alertCount > 1 ? 's' : ''}
+                                    </span>
+                                    {summary.outCount > 0 && (
+                                      <span className="text-[10px] opacity-85">
+                                        ({summary.outCount} rupture{summary.outCount > 1 ? 's' : ''})
+                                      </span>
+                                    )}
+                                  </button>
+                                  <div className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate max-w-[240px]">
+                                    {summary.alertProducts
+                                      .slice(0, 2)
+                                      .map(
+                                        (p) =>
+                                          `${p.name} (${getProductStockLevel(p, 0)} restant${
+                                            getProductStockLevel(p, 0) > 1 ? 's' : ''
+                                          })`
+                                      )
+                                      .join(' · ')}
+                                    {alertCount > 2 ? ` (+${alertCount - 2})` : ''}
+                                  </div>
+                                </div>
+                              ) : linkedCount > 0 ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-[11px] font-medium">
+                                  <CheckCircle2 size={11} />
+                                  Stock sain (&gt; 5)
+                                </span>
+                              ) : (
+                                <span className="text-[11px] text-neutral-400">—</span>
+                              )}
                             </td>
                             <td className="py-3 px-4">
                               <span
@@ -2056,8 +2394,9 @@ const AdminDashboard = ({
                     Synchronisation catalogue
                   </h3>
                   <p className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">
-                    Réimportez les 21 articles et 4 catalogues initiaux d’ArtéNova Shop dans Firestore
-                    si besoin.
+                    Synchronisez les {PRODUCTS.length} articles et {INITIAL_CATALOGS.length}{' '}
+                    catalogues & collections d’ArtéNova Shop dans Firestore et nettoyez les anciens
+                    articles de démonstration.
                   </p>
                   <button
                     onClick={handleSeedCatalog}
@@ -2065,7 +2404,7 @@ const AdminDashboard = ({
                     className="w-full px-4 py-2.5 border border-neutral-300 dark:border-neutral-700 text-neutral-800 dark:text-neutral-100 text-xs font-medium rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800 inline-flex items-center justify-center gap-2"
                   >
                     <Database size={14} />
-                    {seeding ? 'Synchronisation...' : 'Synchroniser le catalogue initial'}
+                    {seeding ? 'Synchronisation...' : 'Synchroniser les collections'}
                   </button>
                 </div>
               </div>

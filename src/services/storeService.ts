@@ -2,16 +2,23 @@ import {
   collection,
   doc,
   getDoc,
+  getDocs,
   setDoc,
   updateDoc,
   deleteDoc,
+  deleteField,
   writeBatch,
   serverTimestamp,
   Timestamp,
 } from 'firebase/firestore';
 import { signInWithPopup, signOut, User } from 'firebase/auth';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
-import { PRODUCTS, STORE_INFO } from '../constants';
+import { CURATED_CATALOGS, PRODUCTS, STORE_INFO } from '../constants';
+import {
+  computeStockAlert,
+  getProductLowStockThreshold,
+  getProductStockLevel,
+} from '../utils/stockUtils';
 import {
   AdminCart,
   AdminCartItemSnapshot,
@@ -140,40 +147,7 @@ export const BOOTSTRAPPED_ADMIN_EMAILS = rawAdminEmails
   .map((e) => e.trim().toLowerCase())
   .filter(Boolean);
 
-export const INITIAL_CATALOGS: Omit<Catalog, 'createdAt' | 'updatedAt'>[] = [
-  {
-    id: 'cat-edition-2026',
-    name: 'Collection Édition Limitée 2026',
-    slug: 'collection-edition-limitee-2026',
-    description: 'Pièces signatures architecturales en laine, soie et cuir pleine fleur.',
-    status: 'active',
-    featured: true,
-  },
-  {
-    id: 'cat-sneakers-dakar',
-    name: 'Sneakers & Urbain Dakar',
-    slug: 'sneakers-urbain-dakar',
-    description: 'Sélection streetwear haut de gamme : Air Jordan, Campus et éditions exclusives.',
-    status: 'active',
-    featured: true,
-  },
-  {
-    id: 'cat-artisanat-cuir',
-    name: 'Savoir-Faire & Cuir',
-    slug: 'savoir-faire-cuir',
-    description: 'Mocassins cousus Blake, bottines tannées végétalement et maroquinerie.',
-    status: 'active',
-    featured: false,
-  },
-  {
-    id: 'cat-offres-semaine',
-    name: 'Offres de la Semaine (-20%)',
-    slug: 'offres-de-la-semaine',
-    description: 'Sélection éphémère à tarif privilégié jusqu’à dimanche minuit.',
-    status: 'active',
-    featured: true,
-  },
-];
+export const INITIAL_CATALOGS: Omit<Catalog, 'createdAt' | 'updatedAt'>[] = CURATED_CATALOGS;
 
 export function sanitizeId(raw: string): string {
   const cleaned = raw.trim().replace(/[^a-zA-Z0-9_-]/g, '-');
@@ -254,15 +228,36 @@ export async function signOutAccount(): Promise<void> {
 }
 
 // ==================== SEED INITIAL STOREFRONT ====================
-export async function seedStoreDataToFirestore(): Promise<void> {
+export interface SeedSyncResult {
+  syncedToFirestore: boolean;
+  catalogCount: number;
+  productCount: number;
+  removedLegacyCount: number;
+}
+
+export async function seedStoreDataToFirestore(): Promise<SeedSyncResult> {
   const now = new Date().toISOString();
   const seededCatalogs: Catalog[] = INITIAL_CATALOGS.map((c) => ({
     ...c,
     createdAt: now,
     updatedAt: now,
   }));
+  const seededProducts = getDefaultSeededProducts();
+
+  // Preserve any custom admin-created non-legacy products if local override exists,
+  // while purging old demo/Unsplash products.
+  const curatedIds = new Set(seededProducts.map((p) => p.id));
+  const customLocalProducts = hasLocalProductsOverride()
+    ? getLocalProducts().filter(
+        (p) =>
+          !curatedIds.has(p.id) &&
+          !/^prod-(prod-)?\d+$/.test(p.id) &&
+          !String(p.image ?? '').includes('images.unsplash.com')
+      )
+    : [];
+
   setLocalCatalogs(seededCatalogs);
-  setLocalProducts(getDefaultSeededProducts());
+  setLocalProducts([...customLocalProducts, ...seededProducts]);
   saveLocalStoreSettings({
     name: STORE_INFO.name,
     tagline: STORE_INFO.tagline,
@@ -276,16 +271,58 @@ export async function seedStoreDataToFirestore(): Promise<void> {
   saveLocalSeoGeoConfig(DEFAULT_SEO_GEO_CONFIG);
 
   if (!(await canWriteAdminToFirestore())) {
-    return;
+    return {
+      syncedToFirestore: false,
+      catalogCount: seededCatalogs.length,
+      productCount: seededProducts.length,
+      removedLegacyCount: 0,
+    };
   }
 
   try {
+    const [existingCatalogSnap, existingProductSnap] = await Promise.all([
+      getDocs(collection(db, 'catalogs')),
+      getDocs(collection(db, 'products')),
+    ]);
+
+    const existingCatalogIds = new Set(existingCatalogSnap.docs.map((d) => d.id));
+    const existingProductMap = new Map(
+      existingProductSnap.docs.map((d) => [d.id, d.data()])
+    );
+
+    const curatedProductIds = new Set(
+      PRODUCTS.map((p) => sanitizeId(p.id.startsWith('prod-') ? p.id : `prod-${p.id}`))
+    );
+
     const batch = writeBatch(db);
+    let removedLegacyCount = 0;
+
+    // Clean up old initial/demo products (Unsplash or numbered prod-1..prod-21)
+    // while keeping all curated products and any custom admin-created products.
+    existingProductSnap.docs.forEach((d) => {
+      const data = d.data();
+      const img = String(data.image ?? '');
+      const isLegacyNumbered = /^prod-(prod-)?\d+$/.test(d.id);
+      const isLegacyUnsplash = img.includes('images.unsplash.com');
+      if (!curatedProductIds.has(d.id) && (isLegacyNumbered || isLegacyUnsplash)) {
+        batch.delete(doc(db, 'products', d.id));
+        removedLegacyCount += 1;
+      }
+    });
 
     INITIAL_CATALOGS.forEach((cat) => {
-      batch.set(
-        doc(db, 'catalogs', cat.id),
-        {
+      const catRef = doc(db, 'catalogs', cat.id);
+      if (existingCatalogIds.has(cat.id)) {
+        batch.update(catRef, {
+          name: cat.name.slice(0, 120),
+          slug: cat.slug.slice(0, 120),
+          description: (cat.description ?? '').slice(0, 600),
+          status: cat.status,
+          featured: Boolean(cat.featured),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(catRef, {
           id: cat.id,
           name: cat.name.slice(0, 120),
           slug: cat.slug.slice(0, 120),
@@ -294,41 +331,69 @@ export async function seedStoreDataToFirestore(): Promise<void> {
           featured: Boolean(cat.featured),
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
+        });
+      }
     });
 
     PRODUCTS.forEach((p, idx) => {
-      const id = sanitizeId(`prod-${p.id}`);
-      const catalogId = p.isDeal
-        ? 'cat-offres-semaine'
-        : p.category === 'Chaussures'
-        ? 'cat-sneakers-dakar'
-        : 'cat-edition-2026';
+      const id = sanitizeId(p.id.startsWith('prod-') ? p.id : `prod-${p.id}`);
+      const prodRef = doc(db, 'products', id);
+      const catalogId =
+        p.catalogId ||
+        (p.isDeal
+          ? 'cat-offres-semaine'
+          : p.category === 'Chaussures'
+          ? 'cat-sneakers-urbain'
+          : p.category === 'Accessoires'
+          ? 'cat-maroquinerie-luxe'
+          : 'cat-tenues-senateur');
 
-      const payload: Record<string, unknown> = {
-        id,
+      const gallery = (p.images && p.images.length > 0 ? p.images : [p.image])
+        .slice(0, 12)
+        .map((url) => url.slice(0, 1000));
+
+      const safeStock = getProductStockLevel(p, idx % 4 === 0 ? 4 : 18);
+      const lowStockThreshold = getProductLowStockThreshold(p);
+      const stockAlert = computeStockAlert(safeStock, lowStockThreshold);
+
+      const baseFields: Record<string, unknown> = {
         name: p.name.slice(0, 160),
         category: p.category,
         catalogId,
-        sku: `AN-${p.category.slice(0, 3).toUpperCase()}-${String(idx + 1).padStart(3, '0')}`,
+        sku: p.sku || `AN-${p.category.slice(0, 3).toUpperCase()}-${String(idx + 1).padStart(3, '0')}`,
         price: Number(p.price),
-        stock: p.stock ?? (idx % 4 === 0 ? 4 : 18),
+        stock: safeStock,
+        lowStockThreshold,
+        stockAlert,
         status: 'active' as ProductStatus,
         isDeal: Boolean(p.isDeal),
         rating: p.rating ?? 5,
         image: p.image.slice(0, 1000),
+        images: gallery,
         description: p.description.slice(0, 2000),
-        createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
 
-      if (typeof p.originalPrice === 'number') payload.originalPrice = p.originalPrice;
-      if (p.sizes && p.sizes.length > 0) payload.sizes = p.sizes.slice(0, 15);
-      if (p.colors && p.colors.length > 0) payload.colors = p.colors.slice(0, 15);
+      if (typeof p.originalPrice === 'number') baseFields.originalPrice = p.originalPrice;
+      if (p.sizes && p.sizes.length > 0) baseFields.sizes = p.sizes.slice(0, 15);
+      if (p.colors && p.colors.length > 0) baseFields.colors = p.colors.slice(0, 15);
 
-      batch.set(doc(db, 'products', id), payload);
+      const existingData = existingProductMap.get(id);
+      if (existingData) {
+        if (typeof p.originalPrice !== 'number' && 'originalPrice' in existingData) {
+          baseFields.originalPrice = deleteField();
+        }
+        if ('deletedAt' in existingData) {
+          baseFields.deletedAt = deleteField();
+        }
+        batch.update(prodRef, baseFields);
+      } else {
+        batch.set(prodRef, {
+          id,
+          ...baseFields,
+          createdAt: serverTimestamp(),
+        });
+      }
     });
 
     batch.set(doc(db, 'storeSettings', 'default'), {
@@ -343,24 +408,26 @@ export async function seedStoreDataToFirestore(): Promise<void> {
       updatedAt: serverTimestamp(),
     });
 
-    batch.set(
-      doc(db, 'seoGeoConfig', 'default'),
-      {
-        id: 'default',
-        siteTitle: DEFAULT_SEO_GEO_CONFIG.siteTitle,
-        metaDescription: DEFAULT_SEO_GEO_CONFIG.metaDescription,
-        keywords: DEFAULT_SEO_GEO_CONFIG.keywords,
-        canonicalUrl: DEFAULT_SEO_GEO_CONFIG.canonicalUrl,
-        ogImage: DEFAULT_SEO_GEO_CONFIG.ogImage,
-        geoBrandSummary: DEFAULT_SEO_GEO_CONFIG.geoBrandSummary,
-        geoFaq: DEFAULT_SEO_GEO_CONFIG.geoFaq,
-        geoZones: DEFAULT_SEO_GEO_CONFIG.geoZones,
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true }
-    );
+    batch.set(doc(db, 'seoGeoConfig', 'default'), {
+      id: 'default',
+      siteTitle: DEFAULT_SEO_GEO_CONFIG.siteTitle,
+      metaDescription: DEFAULT_SEO_GEO_CONFIG.metaDescription,
+      keywords: DEFAULT_SEO_GEO_CONFIG.keywords,
+      canonicalUrl: DEFAULT_SEO_GEO_CONFIG.canonicalUrl,
+      ogImage: DEFAULT_SEO_GEO_CONFIG.ogImage,
+      geoBrandSummary: DEFAULT_SEO_GEO_CONFIG.geoBrandSummary,
+      geoFaq: DEFAULT_SEO_GEO_CONFIG.geoFaq,
+      geoZones: DEFAULT_SEO_GEO_CONFIG.geoZones,
+      updatedAt: serverTimestamp(),
+    });
 
     await batch.commit();
+    return {
+      syncedToFirestore: true,
+      catalogCount: INITIAL_CATALOGS.length,
+      productCount: PRODUCTS.length,
+      removedLegacyCount,
+    };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'products');
   }
@@ -382,6 +449,22 @@ export async function saveProduct(
   const path = `products/${id}`;
   const now = new Date().toISOString();
 
+  const sanitizeImageUrl = (raw: string) =>
+    raw.trim().startsWith('data:image/')
+      ? raw.trim().slice(0, 400000)
+      : raw.trim().slice(0, 1000);
+
+  const primaryImage = sanitizeImageUrl(product.image);
+  const rawGallery =
+    product.images && product.images.length > 0 ? product.images : [primaryImage];
+  const normalizedImages = Array.from(
+    new Set([primaryImage, ...rawGallery.map(sanitizeImageUrl)].filter(Boolean))
+  ).slice(0, 12);
+
+  const safeStock = Math.max(0, Math.floor(Number(product.stock) || 0));
+  const lowStockThreshold = getProductLowStockThreshold(product);
+  const stockAlert = computeStockAlert(safeStock, lowStockThreshold);
+
   const localBase = ensureLocalProductsBase();
   const normalizedProduct: Product = {
     ...product,
@@ -389,11 +472,14 @@ export async function saveProduct(
     name: product.name.trim().slice(0, 160),
     sku: (product.sku || `AN-${Date.now().toString().slice(-5)}`).trim().slice(0, 64),
     price: Math.max(0, Number(product.price) || 0),
-    stock: Math.max(0, Math.floor(Number(product.stock) || 0)),
+    stock: safeStock,
+    lowStockThreshold,
+    stockAlert,
     status: product.status ?? 'active',
     isDeal: Boolean(product.isDeal),
     rating: Math.min(5, Math.max(0, Number(product.rating ?? 5))),
-    image: product.image.trim().slice(0, 1000),
+    image: primaryImage,
+    images: normalizedImages,
     description: product.description.trim().slice(0, 2000),
     updatedAt: now,
     createdAt: isNew ? now : localBase.find((p) => p.id === id)?.createdAt ?? now,
@@ -406,6 +492,9 @@ export async function saveProduct(
   if (!(await canWriteAdminToFirestore())) return;
 
   try {
+    const productRef = doc(db, 'products', id);
+    const existingSnap = await getDoc(productRef);
+
     const payload: Record<string, unknown> = {
       id,
       name: normalizedProduct.name,
@@ -413,10 +502,13 @@ export async function saveProduct(
       sku: normalizedProduct.sku,
       price: normalizedProduct.price,
       stock: normalizedProduct.stock,
+      lowStockThreshold,
+      stockAlert,
       status: normalizedProduct.status,
       isDeal: normalizedProduct.isDeal,
       rating: normalizedProduct.rating,
       image: normalizedProduct.image,
+      images: normalizedImages.slice(0, 12),
       description: normalizedProduct.description,
       updatedAt: serverTimestamp(),
     };
@@ -424,36 +516,111 @@ export async function saveProduct(
     if (product.catalogId) payload.catalogId = product.catalogId.slice(0, 128);
     if (typeof product.originalPrice === 'number' && product.originalPrice > 0) {
       payload.originalPrice = product.originalPrice;
+    } else if (existingSnap.exists() && 'originalPrice' in existingSnap.data()) {
+      payload.originalPrice = deleteField();
     }
     if (product.sizes && product.sizes.length > 0) payload.sizes = product.sizes.slice(0, 15);
     if (product.colors && product.colors.length > 0) payload.colors = product.colors.slice(0, 15);
 
-    if (isNew) {
+    if (!existingSnap.exists()) {
       payload.createdAt = serverTimestamp();
-      await setDoc(doc(db, 'products', id), payload);
+      await setDoc(productRef, payload);
     } else {
-      await updateDoc(doc(db, 'products', id), payload);
+      await updateDoc(productRef, payload);
     }
   } catch (error) {
     handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
   }
 }
 
-export async function adjustProductStock(productId: string, newStock: number): Promise<void> {
+async function ensureRemoteProductExists(
+  productId: string,
+  localBase: Product[]
+): Promise<boolean> {
+  const productRef = doc(db, 'products', productId);
+  const snap = await getDoc(productRef);
+  if (snap.exists()) return true;
+
+  const fallback = localBase.find((p) => p.id === productId);
+  if (!fallback) return false;
+
+  const sanitizeImageUrl = (raw: string) =>
+    raw.trim().startsWith('data:image/')
+      ? raw.trim().slice(0, 400000)
+      : raw.trim().slice(0, 1000);
+  const primaryImage = sanitizeImageUrl(fallback.image);
+  const gallery = (fallback.images && fallback.images.length > 0 ? fallback.images : [primaryImage])
+    .map(sanitizeImageUrl)
+    .filter(Boolean)
+    .slice(0, 12);
+
+  const safeStock = getProductStockLevel(fallback, 10);
+  const lowStockThreshold = getProductLowStockThreshold(fallback);
+  const stockAlert = computeStockAlert(safeStock, lowStockThreshold);
+
+  const payload: Record<string, unknown> = {
+    id: productId,
+    name: fallback.name.slice(0, 160),
+    category: fallback.category,
+    sku: (fallback.sku || `AN-${productId.slice(-5)}`).slice(0, 64),
+    price: Number(fallback.price),
+    stock: safeStock,
+    lowStockThreshold,
+    stockAlert,
+    status: fallback.status ?? 'active',
+    isDeal: Boolean(fallback.isDeal),
+    rating: fallback.rating ?? 5,
+    image: primaryImage,
+    images: gallery,
+    description: fallback.description.slice(0, 2000),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  if (fallback.catalogId) payload.catalogId = fallback.catalogId.slice(0, 128);
+  if (typeof fallback.originalPrice === 'number') payload.originalPrice = fallback.originalPrice;
+  if (fallback.sizes && fallback.sizes.length > 0) payload.sizes = fallback.sizes.slice(0, 15);
+  if (fallback.colors && fallback.colors.length > 0) payload.colors = fallback.colors.slice(0, 15);
+
+  await setDoc(productRef, payload);
+  return true;
+}
+
+export async function adjustProductStock(
+  productId: string,
+  newStock: number,
+  newThreshold?: number
+): Promise<void> {
   const id = sanitizeId(productId);
   const safeStock = Math.max(0, Math.floor(newStock));
   const localBase = ensureLocalProductsBase();
-  setLocalProducts(
-    localBase.map((p) =>
-      p.id === id ? { ...p, stock: safeStock, updatedAt: new Date().toISOString() } : p
-    )
+  const existingLocal = localBase.find((p) => p.id === id);
+  const threshold =
+    typeof newThreshold === 'number' && Number.isFinite(newThreshold) && newThreshold >= 0
+      ? Math.floor(newThreshold)
+      : getProductLowStockThreshold(existingLocal);
+  const stockAlert = computeStockAlert(safeStock, threshold);
+
+  const nextLocal = localBase.map((p) =>
+    p.id === id
+      ? {
+          ...p,
+          stock: safeStock,
+          lowStockThreshold: threshold,
+          stockAlert,
+          updatedAt: new Date().toISOString(),
+        }
+      : p
   );
+  setLocalProducts(nextLocal);
 
   if (!(await canWriteAdminToFirestore())) return;
 
   try {
+    await ensureRemoteProductExists(id, nextLocal);
     await updateDoc(doc(db, 'products', id), {
       stock: safeStock,
+      lowStockThreshold: threshold,
+      stockAlert,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -465,15 +632,15 @@ export async function softDeleteProduct(productId: string): Promise<void> {
   const id = sanitizeId(productId);
   const now = new Date().toISOString();
   const localBase = ensureLocalProductsBase();
-  setLocalProducts(
-    localBase.map((p) =>
-      p.id === id ? { ...p, status: 'deleted', deletedAt: now, updatedAt: now } : p
-    )
+  const nextLocal = localBase.map((p) =>
+    p.id === id ? { ...p, status: 'deleted' as ProductStatus, deletedAt: now, updatedAt: now } : p
   );
+  setLocalProducts(nextLocal);
 
   if (!(await canWriteAdminToFirestore())) return;
 
   try {
+    await ensureRemoteProductExists(id, nextLocal);
     await updateDoc(doc(db, 'products', id), {
       status: 'deleted',
       deletedAt: serverTimestamp(),
@@ -487,15 +654,15 @@ export async function softDeleteProduct(productId: string): Promise<void> {
 export async function restoreProduct(productId: string): Promise<void> {
   const id = sanitizeId(productId);
   const localBase = ensureLocalProductsBase();
-  setLocalProducts(
-    localBase.map((p) =>
-      p.id === id ? { ...p, status: 'active', updatedAt: new Date().toISOString() } : p
-    )
+  const nextLocal = localBase.map((p) =>
+    p.id === id ? { ...p, status: 'active' as ProductStatus, updatedAt: new Date().toISOString() } : p
   );
+  setLocalProducts(nextLocal);
 
   if (!(await canWriteAdminToFirestore())) return;
 
   try {
+    await ensureRemoteProductExists(id, nextLocal);
     await updateDoc(doc(db, 'products', id), {
       status: 'active',
       updatedAt: serverTimestamp(),
@@ -553,6 +720,8 @@ export async function saveCatalog(
   if (!(await canWriteAdminToFirestore())) return;
 
   try {
+    const catalogRef = doc(db, 'catalogs', id);
+    const existingSnap = await getDoc(catalogRef);
     const payload: Record<string, unknown> = {
       id,
       name: nextCatalog.name,
@@ -563,11 +732,11 @@ export async function saveCatalog(
       updatedAt: serverTimestamp(),
     };
 
-    if (isNew) {
+    if (!existingSnap.exists()) {
       payload.createdAt = serverTimestamp();
-      await setDoc(doc(db, 'catalogs', id), payload);
+      await setDoc(catalogRef, payload);
     } else {
-      await updateDoc(doc(db, 'catalogs', id), payload);
+      await updateDoc(catalogRef, payload);
     }
   } catch (error) {
     handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, `catalogs/${id}`);
@@ -686,7 +855,71 @@ export async function deleteCartByAdmin(cartId: string): Promise<void> {
   }
 }
 
-// ==================== ORDERS CRUD ====================
+// ==================== ORDERS & STOCK DECREMENT ====================
+async function decrementStocksAfterOrder(
+  items: { id: string; quantity: number }[],
+  canUseLocalFallback: boolean
+): Promise<void> {
+  const qtyByProductId = new Map<string, number>();
+  for (const item of items) {
+    const id = sanitizeId(item.id);
+    const qty = Math.max(1, Math.floor(Number(item.quantity) || 1));
+    qtyByProductId.set(id, (qtyByProductId.get(id) ?? 0) + qty);
+  }
+
+  let hasMissingRemote = false;
+  for (const [id, qty] of qtyByProductId.entries()) {
+    try {
+      const prodRef = doc(db, 'products', id);
+      const prodSnap = await getDoc(prodRef);
+      if (!prodSnap.exists()) {
+        hasMissingRemote = true;
+        continue;
+      }
+      const data = prodSnap.data();
+      const currentStock =
+        typeof data.stock === 'number' && Number.isFinite(data.stock)
+          ? Math.max(0, Math.floor(data.stock))
+          : 0;
+      const threshold =
+        typeof data.lowStockThreshold === 'number' && Number.isFinite(data.lowStockThreshold)
+          ? Math.max(0, Math.floor(data.lowStockThreshold))
+          : getProductLowStockThreshold();
+      const nextStock = Math.max(0, currentStock - qty);
+      if (nextStock < currentStock && currentStock - nextStock <= 25) {
+        const nextAlert = computeStockAlert(nextStock, threshold);
+        await updateDoc(prodRef, {
+          stock: nextStock,
+          stockAlert: nextAlert,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch {
+      hasMissingRemote = true;
+    }
+  }
+
+  if (hasLocalProductsOverride() || (canUseLocalFallback && hasMissingRemote)) {
+    const localBase = ensureLocalProductsBase();
+    const nowIso = new Date().toISOString();
+    const updatedLocal = localBase.map((p) => {
+      const qty = qtyByProductId.get(sanitizeId(p.id));
+      if (!qty) return p;
+      const currentStock = getProductStockLevel(p);
+      const threshold = getProductLowStockThreshold(p);
+      const nextStock = Math.max(0, currentStock - qty);
+      return {
+        ...p,
+        stock: nextStock,
+        lowStockThreshold: threshold,
+        stockAlert: computeStockAlert(nextStock, threshold),
+        updatedAt: nowIso,
+      };
+    });
+    setLocalProducts(updatedLocal);
+  }
+}
+
 export async function createOrderInFirestore(params: {
   orderNumber: string;
   user: User;
@@ -753,6 +986,7 @@ export async function createOrderInFirestore(params: {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    await decrementStocksAfterOrder(items, true);
     return id;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `orders/${id}`);
@@ -880,7 +1114,10 @@ export async function createOrderManuallyByAdmin(params: {
     updatedAt: nowIso,
   });
 
-  if (!(await canWriteAdminToFirestore())) return;
+  if (!(await canWriteAdminToFirestore())) {
+    await decrementStocksAfterOrder(params.items, true);
+    return;
+  }
 
   try {
     await setDoc(doc(db, 'orders', id), {
@@ -900,6 +1137,7 @@ export async function createOrderManuallyByAdmin(params: {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    await decrementStocksAfterOrder(params.items, true);
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `orders/${id}`);
   }

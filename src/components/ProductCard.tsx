@@ -2,6 +2,11 @@ import { motion } from 'motion/react';
 import { Plus, Eye, Heart, Star } from 'lucide-react';
 import { Product } from '../types';
 import { formatPrice } from '../utils/shopUtils';
+import {
+  formatRemainingStockLabel,
+  getProductLowStockThreshold,
+  getProductStockLevel,
+} from '../utils/stockUtils';
 
 interface ProductCardProps {
   product: Product;
@@ -19,11 +24,17 @@ const ProductCard = ({
   onToggleWishlist,
 }: ProductCardProps) => {
   const rating = product.rating ?? 5;
-  const isOutOfStock = typeof product.stock === 'number' && product.stock <= 0;
+  const stockLevel = getProductStockLevel(product, 10);
+  const lowThreshold = getProductLowStockThreshold(product);
+  const isOutOfStock = stockLevel <= 0;
+  const isLowStock = stockLevel > 0 && stockLevel <= lowThreshold;
   const discountPercent =
     product.originalPrice && product.originalPrice > product.price
       ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
       : null;
+  const galleryImages =
+    product.images && product.images.length > 0 ? product.images : [product.image];
+  const secondaryImage = galleryImages.length > 1 ? galleryImages[1] : null;
 
   return (
     <motion.div
@@ -41,11 +52,22 @@ const ProductCard = ({
         <img
           src={product.image}
           alt={product.name}
-          className={`w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 ${
-            isOutOfStock ? 'opacity-60 grayscale' : ''
-          }`}
+          className={`w-full h-full object-cover transition-all duration-700 ${
+            secondaryImage ? 'group-hover:opacity-0' : 'group-hover:scale-105'
+          } ${isOutOfStock ? 'opacity-60 grayscale' : ''}`}
           referrerPolicy="no-referrer"
         />
+
+        {secondaryImage && (
+          <img
+            src={secondaryImage}
+            alt={`${product.name} — vue alternative`}
+            className={`absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-700 ${
+              isOutOfStock ? 'grayscale' : ''
+            }`}
+            referrerPolicy="no-referrer"
+          />
+        )}
 
         {isOutOfStock ? (
           <span className="absolute top-4 left-4 z-10 bg-red-600 text-white px-2.5 py-1 text-[9px] font-bold tracking-[0.2em] uppercase">
@@ -57,6 +79,12 @@ const ProductCard = ({
               -{discountPercent}%
             </span>
           )
+        )}
+
+        {galleryImages.length > 1 && (
+          <span className="absolute bottom-3 left-3 z-10 bg-charcoal/80 text-off-white px-2 py-0.5 text-[9px] font-bold tracking-[0.18em] uppercase tabular-nums">
+            {galleryImages.length} vues
+          </span>
         )}
 
         {/* Wishlist Button */}
@@ -136,6 +164,12 @@ const ProductCard = ({
             </span>
           )}
         </div>
+
+        {isLowStock && (
+          <p className="mt-1.5 border-l-2 border-amber-500 pl-2 text-[10px] font-semibold tracking-wider text-amber-700 dark:text-amber-400">
+            {formatRemainingStockLabel(stockLevel)}
+          </p>
+        )}
       </div>
     </motion.div>
   );

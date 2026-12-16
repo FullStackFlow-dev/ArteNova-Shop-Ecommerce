@@ -11,10 +11,13 @@ export interface Product {
   price: number;
   originalPrice?: number;
   stock?: number;
+  lowStockThreshold?: number;
+  stockAlert?: 'ok' | 'low' | 'out';
   status?: ProductStatus;
   rating?: number;
   isDeal?: boolean;
   image: string;
+  images?: string[];
   description: string;
   sizes?: string[];
   colors?: { name: string; hex: string }[];

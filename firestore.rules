@@ -45,16 +45,19 @@ service cloud.firestore {
       ]) &&
       data.keys().hasOnly([
         'id', 'name', 'category', 'catalogId', 'sku', 'price', 'originalPrice',
-        'stock', 'status', 'isDeal', 'rating', 'image', 'description',
-        'sizes', 'colors', 'createdAt', 'updatedAt', 'deletedAt'
+        'stock', 'lowStockThreshold', 'stockAlert', 'status', 'isDeal', 'rating',
+        'image', 'images', 'description', 'sizes', 'colors', 'createdAt', 'updatedAt', 'deletedAt'
       ]) &&
       isValidId(data.id) &&
       data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
       data.category in ['Vêtements', 'Chaussures', 'Accessoires'] &&
       data.price is number && data.price >= 0 &&
       data.stock is number && data.stock >= 0 &&
+      (!('lowStockThreshold' in data) || (data.lowStockThreshold is number && data.lowStockThreshold >= 0 && data.lowStockThreshold <= 10000)) &&
+      (!('stockAlert' in data) || data.stockAlert in ['ok', 'low', 'out']) &&
       data.status in ['active', 'draft', 'deleted'] &&
-      data.image is string && data.image.size() >= 1 && data.image.size() <= 1000 &&
+      data.image is string && data.image.size() >= 1 && data.image.size() <= 400000 &&
+      (!('images' in data) || (data.images is list && data.images.size() <= 12 && (data.images.size() == 0 || data.images[0] is string))) &&
       data.description is string && data.description.size() >= 1 && data.description.size() <= 2000 &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp &&
@@ -232,10 +235,23 @@ service cloud.firestore {
         incoming().id == productId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(productId) && isValidProduct(incoming()) &&
+      allow update: if isValidId(productId) && isValidProduct(incoming()) &&
         incoming().id == existing().id &&
         incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isVerified() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'stockAlert', 'updatedAt']) &&
+            incoming().stock >= 0 &&
+            incoming().stock < existing().stock &&
+            existing().stock - incoming().stock <= 25 &&
+            (
+              (incoming().stock == 0 && incoming().stockAlert == 'out') ||
+              (incoming().stock > 0 && incoming().stock <= (('lowStockThreshold' in existing() && existing().lowStockThreshold is number) ? existing().lowStockThreshold : 5) && incoming().stockAlert == 'low') ||
+              (incoming().stock > (('lowStockThreshold' in existing() && existing().lowStockThreshold is number) ? existing().lowStockThreshold : 5) && incoming().stockAlert == 'ok')
+            )
+          )
+        );
       allow delete: if isAdmin() && isValidId(productId);
     }
 
