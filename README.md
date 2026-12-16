@@ -17,24 +17,80 @@
 
 ## Table des matières
 
-1. [Présentation du projet](#-présentation-du-projet)
-2. [Objectifs du projet](#-objectifs-du-projet)
-3. [Fonctionnalités principales](#-fonctionnalités-principales)
-4. [Architecture technique](#-architecture-technique)
-5. [Stack technologique](#-stack-technologique)
-6. [Structure du projet](#-structure-du-projet)
-7. [Prérequis](#-prérequis)
-8. [Installation et configuration](#-installation-et-configuration)
-9. [Configuration Firebase](#-configuration-firebase)
-10. [Modèle de données](#-modèle-de-données)
-11. [Sécurité](#-sécurité)
-12. [SEO et GEO](#-seo-et-geo)
-13. [Installation et développement](#-installation-et-développement)
-14. [Build et déploiement](#-build-et-déploiement)
-15. [Variables d'environnement](#-variables-denvironnement)
-16. [Contributions](#-contributions)
-17. [Roadmap](#-roadmap)
-18. [Auteur et contact](#-auteur-et-contact)
+1. [Aperçu de l'interface](#-aperçu-de-linterface)
+2. [Présentation du projet](#-présentation-du-projet)
+3. [Objectifs du projet](#-objectifs-du-projet)
+4. [Fonctionnalités principales](#-fonctionnalités-principales)
+5. [Architecture technique](#-architecture-technique)
+6. [Stack technologique](#-stack-technologique)
+7. [Structure du projet](#-structure-du-projet)
+8. [Prérequis](#-prérequis)
+9. [Installation et configuration](#-installation-et-configuration)
+10. [Configuration Firebase](#-configuration-firebase)
+11. [Modèle de données](#-modèle-de-données)
+12. [Sécurité](#-sécurité)
+13. [SEO et GEO](#-seo-et-geo)
+14. [Installation et développement](#-installation-et-développement)
+15. [Build et déploiement](#-build-et-déploiement)
+16. [Variables d'environnement](#-variables-denvironnement)
+17. [Contributions](#-contributions)
+18. [Roadmap](#-roadmap)
+19. [Auteur et contact](#-auteur-et-contact)
+
+---
+
+# Aperçu de l'interface
+
+### Boutique en ligne — Accueil & Catalogue (Mode clair)
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/storefront-hero-light.png" alt="Page d'accueil ArtéNova Shop en mode clair" />
+      <br />
+      <sub><strong>Page d'accueil</strong> — En-tête affiné et section héro éditoriale</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/storefront-catalog-light.png" alt="Catalogue produits ArtéNova Shop" />
+      <br />
+      <sub><strong>Catalogue produits</strong> — Filtrage par catégories et collections</sub>
+    </td>
+  </tr>
+</table>
+
+### Mode sombre, Pied de page & Expérience Mobile
+
+<table>
+  <tr>
+    <td align="center" width="68%">
+      <img src="docs/screenshots/storefront-dark-footer.png" alt="Mode sombre et pied de page avec logos de paiement officiels" />
+      <br />
+      <sub><strong>Mode sombre & Pied de page</strong> — Newsletter, liens compacts et logos officiels (Visa, Mastercard, Djamo, Wizall, Wave, Orange Money, Ecobank, Coris Bank)</sub>
+    </td>
+    <td align="center" width="32%">
+      <img src="docs/screenshots/mobile-storefront.png" alt="Version mobile responsive d'ArtéNova Shop" width="240" />
+      <br />
+      <sub><strong>Mobile Responsive</strong> — Navigation et mise en page adaptées</sub>
+    </td>
+  </tr>
+</table>
+
+### Console d'Administration & Analytique CEO
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/admin-dashboard.png" alt="Console d'administration ArtéNova Shop" />
+      <br />
+      <sub><strong>Tableau de bord Admin</strong> — Vue d'ensemble, alertes stocks et gestion boutique</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/admin-analytics.png" alt="Analytique boutique, trafic en direct et cockpit CEO" />
+      <br />
+      <sub><strong>Analytique & Cockpit CEO</strong> — Trafic en direct, tunnel de conversion et métriques</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
