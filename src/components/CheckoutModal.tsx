@@ -503,16 +503,16 @@ const CheckoutModal = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-charcoal/80 dark:bg-black/80 backdrop-blur-md z-[300] flex items-center justify-center p-4"
+          className="fixed inset-0 bg-charcoal/80 dark:bg-black/80 backdrop-blur-md z-[300] flex items-center justify-center p-2.5 sm:p-4"
         >
           <motion.div
             key="checkout-panel"
-            initial={{ scale: 0.9, opacity: 0, y: 20 }}
+            initial={{ scale: 0.94, opacity: 0, y: 18 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
-            className="bg-off-white dark:bg-[#161616] text-charcoal dark:text-off-white border border-transparent dark:border-white/10 w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+            className="bg-off-white dark:bg-[#161616] text-charcoal dark:text-off-white border border-transparent dark:border-white/10 w-full max-w-2xl lg:max-w-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]"
           >
-          <div className="p-6 border-b border-charcoal/10 dark:border-white/10 flex justify-between items-center bg-white dark:bg-[#1C1C1C]">
-            <h2 className="font-serif text-2xl uppercase tracking-tighter">Paiement Sécurisé</h2>
+          <div className="p-4 sm:p-6 border-b border-charcoal/10 dark:border-white/10 flex justify-between items-center bg-white dark:bg-[#1C1C1C]">
+            <h2 className="font-serif text-xl sm:text-2xl uppercase tracking-tighter">Paiement Sécurisé</h2>
             <button
               onClick={onClose}
               aria-label="Fermer"
@@ -522,7 +522,7 @@ const CheckoutModal = ({
             </button>
           </div>
 
-          <div className="p-8 overflow-y-auto">
+          <div className="p-4 sm:p-7 overflow-y-auto">
             <AnimatePresence mode="wait">
             {step === 'info' && (
               <motion.div
@@ -966,7 +966,7 @@ const CheckoutModal = ({
                                 </div>
                               </div>
 
-                              <div className="grid grid-cols-2 gap-3.5">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                 <div className="space-y-1.5">
                                   <label
                                     htmlFor="card-expiry"
@@ -1037,7 +1037,7 @@ const CheckoutModal = ({
                             <Lock size={14} className="text-charcoal/40 dark:text-off-white/45 shrink-0" />
                           </div>
 
-                          <div className="grid grid-cols-2 gap-2 p-1 rounded bg-charcoal/5 dark:bg-black/35 border border-charcoal/10 dark:border-white/10">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1 rounded bg-charcoal/5 dark:bg-black/35 border border-charcoal/10 dark:border-white/10">
                             <button
                               type="button"
                               onClick={() => {
@@ -1208,11 +1208,11 @@ const CheckoutModal = ({
                       </span>
                     </div>
                   </div>
-                  <div className="flex justify-between items-center">
+                  <div className="flex justify-between items-center gap-3">
                     <span className="font-serif italic text-charcoal/60 dark:text-off-white/65">
                       Total à payer
                     </span>
-                    <span className="text-3xl font-bold tabular-nums">{formatPrice(finalTotal)}</span>
+                    <span className="text-2xl sm:text-3xl font-bold tabular-nums">{formatPrice(finalTotal)}</span>
                   </div>
 
                   {paymentMethod && !paymentValidation.isValid && (
@@ -1225,7 +1225,7 @@ const CheckoutModal = ({
                   <button
                     disabled={!paymentMethod || !paymentValidation.isValid || submitting}
                     onClick={handleConfirmPayment}
-                    className="w-full bg-charcoal text-white dark:bg-gold dark:text-charcoal py-5 font-bold tracking-[0.3em] uppercase hover:bg-gold dark:hover:bg-off-white transition-all disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center gap-3"
+                    className="w-full bg-charcoal text-white dark:bg-gold dark:text-charcoal py-4 sm:py-5 font-bold tracking-[0.2em] sm:tracking-[0.3em] uppercase hover:bg-gold dark:hover:bg-off-white transition-all disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center gap-3 text-xs sm:text-sm"
                   >
                     {submitting ? 'Validation en cours...' : 'Confirmer le paiement'}
                     <ShieldCheck size={20} />

@@ -20,6 +20,12 @@
   }
 }
 
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
 body {
   @apply bg-off-white text-charcoal dark:bg-[#0F0F0F] dark:text-off-white font-sans antialiased transition-colors duration-200;
+  overflow-x: clip;
 }

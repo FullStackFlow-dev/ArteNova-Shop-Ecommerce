@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Clock, Plus, Eye } from 'lucide-react';
 import { Product } from '../types';
-import { formatPrice } from '../utils/shopUtils';
+import {
+  formatPrice,
+  getProductImageObjectPosition,
+} from '../utils/shopUtils';
 import {
   formatRemainingStockLabel,
   getProductLowStockThreshold,
@@ -62,32 +65,37 @@ const DealsSection = ({ deals, onAddToCart, onViewDetails }: DealsSectionProps) 
   return (
     <section
       id="deals"
-      className="py-24 bg-charcoal dark:bg-[#151515] dark:border-y dark:border-white/10 text-off-white relative overflow-hidden"
+      className="py-16 sm:py-20 lg:py-24 bg-charcoal dark:bg-[#151515] dark:border-y dark:border-white/10 text-off-white relative overflow-hidden"
     >
-      <div className="container mx-auto px-6 relative z-10">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-10 mb-16 pb-10 border-b border-white/10">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 lg:gap-10 mb-12 lg:mb-16 pb-8 lg:pb-10 border-b border-white/10">
           <div>
             <span className="text-[10px] tracking-[0.5em] uppercase text-gold font-bold mb-4 flex items-center gap-2">
               <Clock size={14} />
               Édition Éphémère
             </span>
-            <h2 className="font-serif text-4xl md:text-5xl mb-3">Offres de la Semaine</h2>
+            <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl mb-3">
+              Offres de la Semaine
+            </h2>
             <p className="text-off-white/60 font-light max-w-lg text-sm leading-relaxed">
               Profitez d’une remise exceptionnelle de -20% sur une sélection de pièces signatures
               jusqu’à dimanche minuit.
             </p>
           </div>
 
-          <div className="grid grid-cols-4 gap-3 sm:gap-4" aria-label="Compte à rebours des offres">
+          <div
+            className="grid grid-cols-4 gap-2 sm:gap-3.5 w-full sm:w-auto"
+            aria-label="Compte à rebours des offres"
+          >
             {countdownUnits.map((unit) => (
               <div
                 key={unit.label}
-                className="bg-white/5 border border-white/10 px-4 py-4 sm:px-6 text-center min-w-[74px]"
+                className="bg-white/5 border border-white/10 px-2 py-3 sm:px-5 sm:py-4 text-center min-w-0 sm:min-w-[80px]"
               >
-                <div className="font-serif text-3xl sm:text-4xl font-semibold text-gold tabular-nums">
+                <div className="font-serif text-2xl sm:text-4xl font-semibold text-gold tabular-nums">
                   {unit.value}
                 </div>
-                <div className="text-[9px] uppercase tracking-[0.2em] text-off-white/50 mt-1 font-bold">
+                <div className="text-[8px] sm:text-[9px] uppercase tracking-[0.15em] sm:tracking-[0.2em] text-off-white/50 mt-1 font-bold truncate">
                   {unit.label}
                 </div>
               </div>
@@ -95,7 +103,7 @@ const DealsSection = ({ deals, onAddToCart, onViewDetails }: DealsSectionProps) 
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 xl:gap-8">
           {deals.map((product, index) => {
             const discountPercent = product.originalPrice
               ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
@@ -105,6 +113,7 @@ const DealsSection = ({ deals, onAddToCart, onViewDetails }: DealsSectionProps) 
             const lowThreshold = getProductLowStockThreshold(product);
             const isOutOfStock = stockLevel <= 0;
             const isLowStock = stockLevel > 0 && stockLevel <= lowThreshold;
+            const imagePositionClass = getProductImageObjectPosition(product.category);
 
             return (
               <motion.div
@@ -115,11 +124,11 @@ const DealsSection = ({ deals, onAddToCart, onViewDetails }: DealsSectionProps) 
                 transition={{ delay: index * 0.08 }}
                 className="group bg-white/5 border border-white/10 flex flex-col overflow-hidden"
               >
-                <div className="relative aspect-[3/4] overflow-hidden bg-charcoal">
+                <div className="relative aspect-[4/5] overflow-hidden bg-charcoal">
                   <img
                     src={product.image}
                     alt={product.name}
-                    className={`w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 ${
+                    className={`w-full h-full object-cover ${imagePositionClass} transition-transform duration-700 group-hover:scale-105 ${
                       isOutOfStock ? 'opacity-50 grayscale' : ''
                     }`}
                     referrerPolicy="no-referrer"

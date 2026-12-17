@@ -165,9 +165,9 @@ const AdminOrderModal = ({
   const manualTotal = draftItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
 
   return (
-    <div className="fixed inset-0 z-[320] flex items-center justify-center bg-neutral-950/70 backdrop-blur-xs p-4">
-      <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 w-full max-w-2xl max-h-[92vh] overflow-hidden flex flex-col shadow-xl text-neutral-900 dark:text-neutral-100">
-        <div className="px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between bg-neutral-50 dark:bg-neutral-900/80">
+    <div className="fixed inset-0 z-[320] flex items-center justify-center bg-neutral-950/70 backdrop-blur-xs p-3 sm:p-4">
+      <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 w-full max-w-2xl max-h-[92dvh] overflow-hidden flex flex-col shadow-xl text-neutral-900 dark:text-neutral-100">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between bg-neutral-50 dark:bg-neutral-900/80">
           <div>
             <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
               {isNew ? 'Créer une commande manuelle' : `Commande ${order.orderNumber}`}
@@ -182,13 +182,13 @@ const AdminOrderModal = ({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="p-2 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-200/60 dark:hover:bg-neutral-800 rounded-md"
+            className="p-2 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-200/60 dark:hover:bg-neutral-800 rounded-md shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5 text-sm">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 overflow-y-auto space-y-5 text-sm">
           {isNew ? (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -261,11 +261,11 @@ const AdminOrderModal = ({
               </div>
 
               <div className="border border-neutral-200 dark:border-neutral-800 rounded-md p-4 space-y-3 bg-neutral-50 dark:bg-neutral-900/70">
-                <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <select
                     value={selectedProductId}
                     onChange={(e) => setSelectedProductId(e.target.value)}
-                    className="flex-grow border border-neutral-300 dark:border-neutral-700 rounded-md px-3 py-2 text-xs bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100"
+                    className="flex-grow min-w-0 border border-neutral-300 dark:border-neutral-700 rounded-md px-3 py-2 text-xs bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100"
                   >
                     {activeProducts.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -276,7 +276,7 @@ const AdminOrderModal = ({
                   <button
                     type="button"
                     onClick={handleAddDraftItem}
-                    className="px-3 py-2 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 rounded-md text-xs font-medium inline-flex items-center gap-1"
+                    className="px-3 py-2 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 rounded-md text-xs font-medium inline-flex items-center justify-center gap-1 shrink-0"
                   >
                     <Plus size={14} />
                     Ajouter
@@ -418,22 +418,22 @@ const AdminOrderModal = ({
             </div>
           )}
 
-          <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-3">
+          <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
             {order ? (
               <button
                 type="button"
                 onClick={handleDelete}
                 disabled={saving}
-                className="px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md inline-flex items-center gap-1.5"
+                className="px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md inline-flex items-center justify-center sm:justify-start gap-1.5"
               >
                 <Trash2 size={14} />
                 Supprimer la commande
               </button>
             ) : (
-              <span />
+              <span className="hidden sm:inline" />
             )}
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={onClose}

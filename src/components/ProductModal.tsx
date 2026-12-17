@@ -2,7 +2,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, ShoppingBag, Check, Star, ChevronLeft, ChevronRight, AlertTriangle } from 'lucide-react';
 import { Product } from '../types';
 import { useState, useEffect } from 'react';
-import { formatPrice } from '../utils/shopUtils';
+import { formatPrice, getCategoryAspectRatio, getProductImageObjectPosition } from '../utils/shopUtils';
 import {
   formatRemainingStockLabel,
   getProductLowStockThreshold,
@@ -54,28 +54,33 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
   return (
     <AnimatePresence>
       {product && (
-        <div key={`product-modal-${product.id}`}>
+        <div
+          key={`product-modal-${product.id}`}
+          className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-6"
+        >
           <motion.div
             key="product-modal-backdrop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-charcoal/60 dark:bg-black/75 backdrop-blur-md z-[200]"
+            className="fixed inset-0 bg-charcoal/60 dark:bg-black/75 backdrop-blur-md"
           />
           <motion.div
             key="product-modal-panel"
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+            initial={{ opacity: 0, scale: 0.94, y: 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            className="fixed inset-0 m-auto w-[95vw] max-w-4xl h-fit max-h-[90vh] bg-off-white dark:bg-[#161616] text-charcoal dark:text-off-white border border-transparent dark:border-white/10 shadow-2xl z-[201] overflow-hidden flex flex-col md:flex-row"
+            exit={{ opacity: 0, scale: 0.94, y: 18 }}
+            className="relative z-[201] w-full max-w-4xl max-h-[92dvh] bg-off-white dark:bg-[#161616] text-charcoal dark:text-off-white border border-transparent dark:border-white/10 shadow-2xl overflow-hidden flex flex-col md:flex-row"
           >
-            <div className="md:w-1/2 h-72 md:h-auto bg-white dark:bg-[#1E1E1E] overflow-hidden relative flex flex-col">
-              <div className="relative flex-grow overflow-hidden">
+            <div className="md:w-1/2 bg-white dark:bg-[#1E1E1E] overflow-hidden relative flex flex-col shrink-0">
+              <div
+                className={`relative ${getCategoryAspectRatio(product.category)} md:aspect-auto md:flex-grow max-h-[40dvh] md:max-h-none overflow-hidden`}
+              >
                 <img
                   src={currentImage}
                   alt={product.name}
-                  className="w-full h-full object-cover transition-opacity duration-300"
+                  className={`w-full h-full object-cover ${getProductImageObjectPosition(product.category)} transition-opacity duration-300`}
                   referrerPolicy="no-referrer"
                 />
                 {galleryImages.length > 1 && (
@@ -107,14 +112,14 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
               </div>
 
               {galleryImages.length > 1 && (
-                <div className="flex items-center gap-2 p-3 bg-off-white dark:bg-[#141414] border-t border-charcoal/10 dark:border-white/10 overflow-x-auto">
+                <div className="flex items-center gap-2 p-2.5 sm:p-3 bg-off-white dark:bg-[#141414] border-t border-charcoal/10 dark:border-white/10 overflow-x-auto scrollbar-hide">
                   {galleryImages.map((imgUrl, idx) => (
                     <button
                       key={`${product.id}-thumb-${idx}`}
                       type="button"
                       onClick={() => setActiveImageIdx(idx)}
                       aria-label={`Vue ${idx + 1}`}
-                      className={`w-12 h-12 shrink-0 overflow-hidden border-2 transition-all ${
+                      className={`w-11 h-11 sm:w-12 sm:h-12 shrink-0 overflow-hidden border-2 transition-all ${
                         activeImageIdx === idx
                           ? 'border-charcoal dark:border-gold scale-105'
                           : 'border-transparent opacity-65 hover:opacity-100'
@@ -123,7 +128,7 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
                       <img
                         src={imgUrl}
                         alt={`${product.name} vue ${idx + 1}`}
-                        className="w-full h-full object-cover"
+                        className={`w-full h-full object-cover ${getProductImageObjectPosition(product.category)}`}
                         referrerPolicy="no-referrer"
                       />
                     </button>
@@ -134,17 +139,17 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
               <button
                 onClick={onClose}
                 aria-label="Fermer"
-                className="absolute top-4 left-4 md:hidden p-2 bg-white dark:bg-[#1E1E1E] text-charcoal dark:text-off-white rounded-full"
+                className="absolute top-3 right-3 md:hidden p-2 bg-white/95 dark:bg-[#1E1E1E]/95 text-charcoal dark:text-off-white rounded-full shadow"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="md:w-1/2 p-8 md:p-12 flex flex-col relative max-h-[60vh] md:max-h-[90vh] overflow-y-auto">
+            <div className="md:w-1/2 p-5 sm:p-8 lg:p-10 flex flex-col relative overflow-y-auto">
               <button
                 onClick={onClose}
                 aria-label="Fermer"
-                className="absolute top-8 right-8 hidden md:block p-2 hover:bg-charcoal/5 dark:hover:bg-white/10 rounded-full transition-colors"
+                className="absolute top-6 right-6 hidden md:block p-2 hover:bg-charcoal/5 dark:hover:bg-white/10 rounded-full transition-colors"
                 id="close-modal"
               >
                 <X size={20} />
@@ -167,7 +172,7 @@ const ProductModal = ({ product, onClose, onAddToCart }: ProductModalProps) => {
                   </div>
                 </div>
 
-                <h2 className="font-serif text-3xl md:text-4xl mb-4">{product.name}</h2>
+                <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl mb-3 sm:mb-4 pr-8">{product.name}</h2>
 
                 <div className="flex items-baseline gap-3 mb-4">
                   <span className="text-2xl font-bold">{formatPrice(product.price)}</span>

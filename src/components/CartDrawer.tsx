@@ -1,7 +1,7 @@
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Minus, Plus, Trash2, ArrowRight } from 'lucide-react';
 import { CartItem } from '../types';
-import { formatPrice } from '../utils/shopUtils';
+import { formatPrice, getProductImageObjectPosition } from '../utils/shopUtils';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -44,9 +44,9 @@ const CartDrawer = ({
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="fixed right-0 top-0 h-screen w-full max-w-md bg-off-white dark:bg-[#141414] text-charcoal dark:text-off-white shadow-2xl z-[101] flex flex-col border-l border-transparent dark:border-white/10"
+            className="fixed right-0 top-0 h-[100dvh] w-full max-w-md bg-off-white dark:bg-[#141414] text-charcoal dark:text-off-white shadow-2xl z-[101] flex flex-col border-l border-transparent dark:border-white/10"
           >
-            <div className="p-6 border-b border-charcoal/10 dark:border-white/10 flex justify-between items-center">
+            <div className="p-4 sm:p-6 border-b border-charcoal/10 dark:border-white/10 flex justify-between items-center">
               <div className="flex items-center gap-2">
                 <h2 className="font-serif text-2xl font-semibold uppercase tracking-wider">Panier</h2>
                 <span className="text-xs font-bold bg-charcoal text-white dark:bg-gold dark:text-charcoal px-2 py-0.5 rounded-full">
@@ -62,7 +62,7 @@ const CartDrawer = ({
               </button>
             </div>
 
-            <div className="flex-grow overflow-y-auto px-6 py-4 scrollbar-hide">
+            <div className="flex-grow overflow-y-auto px-4 sm:px-6 py-4 scrollbar-hide">
               {items.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center gap-6 opacity-50 dark:opacity-70">
                   <div className="w-20 h-20 border border-charcoal dark:border-off-white/40 rounded-full flex items-center justify-center mb-4">
@@ -83,12 +83,12 @@ const CartDrawer = ({
                   {items.map((item, idx) => {
                     const itemKey = `${item.id}-${item.selectedSize ?? 'default'}-${item.selectedColor ?? 'default'}-${idx}`;
                     return (
-                      <div key={itemKey} className="flex gap-4">
-                        <div className="w-24 h-32 flex-shrink-0 bg-white dark:bg-[#1E1E1E]">
+                      <div key={itemKey} className="flex gap-3.5 sm:gap-4">
+                        <div className="w-20 h-28 sm:w-24 sm:h-32 flex-shrink-0 bg-white dark:bg-[#1E1E1E] overflow-hidden">
                           <img
                             src={item.image}
                             alt={item.name}
-                            className="w-full h-full object-cover"
+                            className={`w-full h-full object-cover ${getProductImageObjectPosition(item.category)}`}
                             referrerPolicy="no-referrer"
                           />
                         </div>
@@ -165,7 +165,7 @@ const CartDrawer = ({
             </div>
 
             {items.length > 0 && (
-              <div className="p-6 bg-white dark:bg-[#1A1A1A] border-t border-charcoal/10 dark:border-white/10 flex flex-col gap-4">
+              <div className="p-4 sm:p-6 bg-white dark:bg-[#1A1A1A] border-t border-charcoal/10 dark:border-white/10 flex flex-col gap-4">
                 <div className="flex justify-between items-center text-lg">
                   <span className="font-serif italic text-charcoal/60 dark:text-off-white/65">
                     Sous-total

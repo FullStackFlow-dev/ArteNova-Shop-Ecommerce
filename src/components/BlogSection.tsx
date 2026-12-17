@@ -16,15 +16,15 @@ const BlogSection = ({ posts }: BlogSectionProps) => {
   return (
     <section
       id="blog"
-      className="py-24 bg-white dark:bg-[#141414] border-t border-transparent dark:border-white/10 transition-colors duration-200"
+      className="py-16 sm:py-20 lg:py-24 bg-white dark:bg-[#141414] border-t border-transparent dark:border-white/10 transition-colors duration-200"
     >
-      <div className="container mx-auto px-6">
-        <div className="flex flex-col sm:flex-row justify-between sm:items-end gap-6 mb-16">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col sm:flex-row justify-between sm:items-end gap-6 mb-12 sm:mb-16">
           <div>
             <span className="text-[10px] tracking-[0.5em] uppercase text-gold font-bold mb-4 block">
               Notre Univers
             </span>
-            <h2 className="font-serif text-4xl md:text-5xl mb-4">Le Blog ArtéNova</h2>
+            <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl mb-4">Le Blog ArtéNova</h2>
             <div className="w-20 h-1 bg-gold/50" />
           </div>
           {posts.length > 3 && (
@@ -38,7 +38,7 @@ const BlogSection = ({ posts }: BlogSectionProps) => {
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 lg:gap-10 xl:gap-12">
           {visiblePosts.map((post, index) => (
             <motion.article
               key={post.id}
@@ -49,11 +49,11 @@ const BlogSection = ({ posts }: BlogSectionProps) => {
               onClick={() => setActivePost(post)}
               className="group cursor-pointer flex flex-col"
             >
-              <div className="aspect-[16/10] overflow-hidden mb-6 relative bg-off-white dark:bg-[#1E1E1E]">
+              <div className="aspect-[4/3] overflow-hidden mb-5 sm:mb-6 relative bg-off-white dark:bg-[#1E1E1E]">
                 <img
                   src={post.image}
                   alt={post.title}
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                  className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
                   referrerPolicy="no-referrer"
                 />
                 <div className="absolute top-4 left-4 bg-white dark:bg-[#181818] text-charcoal dark:text-off-white px-3 py-1 text-[9px] font-bold tracking-[0.2em] uppercase">
@@ -93,42 +93,45 @@ const BlogSection = ({ posts }: BlogSectionProps) => {
       {/* Blog Article Reader Modal */}
       <AnimatePresence>
         {activePost && (
-          <div key={`blog-modal-${activePost.id}`}>
+          <div
+            key={`blog-modal-${activePost.id}`}
+            className="fixed inset-0 z-[250] flex items-center justify-center p-3 sm:p-6"
+          >
             <motion.div
               key="blog-backdrop"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setActivePost(null)}
-              className="fixed inset-0 bg-charcoal/70 dark:bg-black/80 backdrop-blur-sm z-[250]"
+              className="fixed inset-0 bg-charcoal/70 dark:bg-black/80 backdrop-blur-sm"
             />
             <motion.div
               key="blog-panel"
               initial={{ opacity: 0, y: 24, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 24, scale: 0.96 }}
-              className="fixed inset-0 m-auto w-[95vw] max-w-3xl h-fit max-h-[88vh] bg-off-white dark:bg-[#161616] text-charcoal dark:text-off-white border border-transparent dark:border-white/10 z-[251] shadow-2xl overflow-y-auto"
+              className="relative z-[251] w-full max-w-3xl max-h-[90dvh] bg-off-white dark:bg-[#161616] text-charcoal dark:text-off-white border border-transparent dark:border-white/10 shadow-2xl overflow-y-auto"
             >
-              <div className="relative h-64 sm:h-80 overflow-hidden">
+              <div className="relative h-56 sm:h-80 overflow-hidden">
                 <img
                   src={activePost.image}
                   alt={activePost.title}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover object-top"
                   referrerPolicy="no-referrer"
                 />
                 <button
                   onClick={() => setActivePost(null)}
                   aria-label="Fermer l'article"
-                  className="absolute top-4 right-4 p-2.5 bg-white dark:bg-[#1E1E1E] text-charcoal dark:text-off-white rounded-full shadow-lg hover:bg-gold hover:text-white dark:hover:bg-gold dark:hover:text-charcoal transition-colors"
+                  className="absolute top-3 right-3 sm:top-4 sm:right-4 p-2.5 bg-white dark:bg-[#1E1E1E] text-charcoal dark:text-off-white rounded-full shadow-lg hover:bg-gold hover:text-white dark:hover:bg-gold dark:hover:text-charcoal transition-colors"
                 >
                   <X size={18} />
                 </button>
-                <span className="absolute bottom-4 left-6 bg-white dark:bg-[#181818] text-charcoal dark:text-off-white px-3 py-1 text-[10px] font-bold tracking-[0.2em] uppercase">
+                <span className="absolute bottom-3 left-4 sm:bottom-4 sm:left-6 bg-white dark:bg-[#181818] text-charcoal dark:text-off-white px-3 py-1 text-[10px] font-bold tracking-[0.2em] uppercase">
                   {activePost.category}
                 </span>
               </div>
 
-              <div className="p-8 sm:p-12">
+              <div className="p-5 sm:p-10">
                 <div className="flex flex-wrap items-center gap-3 text-[10px] uppercase font-bold tracking-widest text-charcoal/45 dark:text-off-white/55 mb-4">
                   <span>{activePost.date}</span>
                   <span className="w-1 h-1 rounded-full bg-gold" />

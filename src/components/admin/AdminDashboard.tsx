@@ -48,7 +48,7 @@ import {
   UserProfile,
 } from '../../types';
 import { PRODUCTS, STORE_INFO } from '../../constants';
-import { formatPrice } from '../../utils/shopUtils';
+import { formatPrice, getProductImageObjectPosition } from '../../utils/shopUtils';
 import {
   computeStockAlert,
   DEFAULT_LOW_STOCK_THRESHOLD,
@@ -854,29 +854,31 @@ const AdminDashboard = ({
       {/* Main Workspace */}
       <div className="flex-grow flex flex-col min-w-0">
         {/* Top Bar Contract */}
-        <header className="bg-white dark:bg-[#111827] border-b border-neutral-200 dark:border-neutral-800 px-6 py-3.5 flex items-center justify-between gap-4 sticky top-0 z-30 transition-colors">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="bg-white dark:bg-[#111827] border-b border-neutral-200 dark:border-neutral-800 px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-3 sm:gap-4 sticky top-0 z-30 transition-colors">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(true)}
               aria-label="Menu"
-              className="lg:hidden p-2 -ml-2 text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white"
+              className="lg:hidden p-2 -ml-1.5 text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white shrink-0"
             >
               <Menu size={18} />
             </button>
             <div className="flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400 truncate">
-              <span className="font-medium text-neutral-900 dark:text-neutral-100">
+              <span className="font-medium text-neutral-900 dark:text-neutral-100 hidden sm:inline">
                 ArtéNova Boutique
               </span>
-              <span aria-hidden="true">/</span>
-              <span className="truncate">{activeNavLabel}</span>
+              <span aria-hidden="true" className="hidden sm:inline">/</span>
+              <span className="truncate font-medium sm:font-normal text-neutral-900 sm:text-inherit dark:text-neutral-100 dark:sm:text-inherit">
+                {activeNavLabel}
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={onToggleTheme}
-              className="px-3 py-2 text-xs font-medium border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-200 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              className="px-2.5 sm:px-3 py-2 text-xs font-medium border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-200 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               title={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
               aria-label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
             >
@@ -889,7 +891,7 @@ const AdminDashboard = ({
             </button>
             <button
               onClick={onLockAdmin}
-              className="px-3 py-2 text-xs font-medium border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-200 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              className="px-2.5 sm:px-3 py-2 text-xs font-medium border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-200 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               title="Verrouiller la session et revenir à la boutique"
             >
               <Lock size={13} />
@@ -899,10 +901,12 @@ const AdminDashboard = ({
               <button
                 onClick={handleSeedCatalog}
                 disabled={seeding}
-                className="px-3.5 py-2 text-xs font-medium border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-100 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800 inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+                className="px-3 sm:px-3.5 py-2 text-xs font-medium border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-100 rounded-md hover:bg-neutral-50 dark:hover:bg-neutral-800 inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
               >
                 <Database size={14} />
-                {seeding ? 'Synchronisation...' : 'Synchroniser catalogue'}
+                <span className="hidden sm:inline">
+                  {seeding ? 'Synchronisation...' : 'Synchroniser catalogue'}
+                </span>
               </button>
             )}
             <button
@@ -910,16 +914,17 @@ const AdminDashboard = ({
                 setEditingProduct(null);
                 setProductModalOpen(true);
               }}
-              className="px-4 py-2 text-xs font-medium bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 rounded-md hover:bg-neutral-800 dark:hover:bg-[#E5C158] inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+              className="px-3 sm:px-4 py-2 text-xs font-medium bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 rounded-md hover:bg-neutral-800 dark:hover:bg-[#E5C158] inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 transition-colors"
             >
               <Plus size={14} />
-              Ajouter un produit
+              <span className="hidden sm:inline">Ajouter un produit</span>
+              <span className="sm:hidden">Ajouter</span>
             </button>
           </div>
         </header>
 
         {/* Main Content Viewport */}
-        <main className="p-6 max-w-7xl w-full mx-auto space-y-6">
+        <main className="p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto space-y-6">
           {/* ==================== OVERVIEW ==================== */}
           {activeTab === 'overview' && (
             <>
@@ -1146,8 +1151,8 @@ const AdminDashboard = ({
           {/* ==================== PRODUCTS (WITH TRASH/DELETED) ==================== */}
           {activeTab === 'products' && (
             <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800">
-              <div className="p-4 border-b border-neutral-200 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-1 bg-neutral-100 dark:bg-neutral-900 p-1 rounded-md">
+              <div className="p-4 border-b border-neutral-200 dark:border-neutral-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-900 p-1 rounded-md overflow-x-auto max-w-full scrollbar-hide">
                   {(
                     [
                       { id: 'all', label: `Tous (${products.length})` },
@@ -1169,7 +1174,7 @@ const AdminDashboard = ({
                     <button
                       key={tab.id}
                       onClick={() => setProductFilter(tab.id)}
-                      className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
+                      className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
                         productFilter === tab.id
                           ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-xs'
                           : tab.id === 'low_stock' && lowStockProducts.length > 0
@@ -1209,7 +1214,7 @@ const AdminDashboard = ({
                     ))}
                   </select>
 
-                  <div className="relative">
+                  <div className="relative w-full sm:w-auto">
                     <Search
                       size={14}
                       className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
@@ -1219,7 +1224,7 @@ const AdminDashboard = ({
                       value={productSearch}
                       onChange={(e) => setProductSearch(e.target.value)}
                       placeholder="Rechercher produit ou SKU..."
-                      className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 rounded-md pl-8 pr-3 py-1.5 text-xs w-52 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
+                      className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 rounded-md pl-8 pr-3 py-1.5 text-xs w-full sm:w-52 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                     />
                   </div>
                 </div>
@@ -1290,7 +1295,7 @@ const AdminDashboard = ({
                                 <img
                                   src={product.image}
                                   alt={product.name}
-                                  className="w-10 h-10 object-cover bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700"
+                                  className={`w-10 h-10 object-cover ${getProductImageObjectPosition(product.category)} bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700`}
                                   referrerPolicy="no-referrer"
                                 />
                                 {galleryCount > 0 && (
@@ -1424,7 +1429,7 @@ const AdminDashboard = ({
           {activeTab === 'inventory' && (
             <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800">
               <div className="p-4 border-b border-neutral-200 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-900 p-1 rounded-md">
+                <div className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-900 p-1 rounded-md overflow-x-auto max-w-full scrollbar-hide">
                   {(
                     [
                       { id: 'all', label: `Tous (${activeProducts.length})` },
@@ -1448,7 +1453,7 @@ const AdminDashboard = ({
                     <button
                       key={tab.id}
                       onClick={() => setInventoryFilter(tab.id)}
-                      className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
+                      className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
                         inventoryFilter === tab.id
                           ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-xs'
                           : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
@@ -1459,7 +1464,7 @@ const AdminDashboard = ({
                   ))}
                 </div>
 
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                   <Search
                     size={14}
                     className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
@@ -1469,7 +1474,7 @@ const AdminDashboard = ({
                     value={inventorySearch}
                     onChange={(e) => setInventorySearch(e.target.value)}
                     placeholder="Filtrer par nom ou SKU..."
-                    className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 rounded-md pl-8 pr-3 py-1.5 text-xs w-60 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
+                    className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 rounded-md pl-8 pr-3 py-1.5 text-xs w-full sm:w-60 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                   />
                 </div>
               </div>
@@ -1824,7 +1829,7 @@ const AdminDashboard = ({
           {activeTab === 'orders' && (
             <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800">
               <div className="p-4 border-b border-neutral-200 dark:border-neutral-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-1 bg-neutral-100 dark:bg-neutral-900 p-1 rounded-md">
+                <div className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-900 p-1 rounded-md overflow-x-auto max-w-full scrollbar-hide">
                   {(
                     [
                       { id: 'all', label: 'Toutes' },
@@ -1839,7 +1844,7 @@ const AdminDashboard = ({
                     <button
                       key={tab.id}
                       onClick={() => setOrderFilter(tab.id)}
-                      className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
+                      className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
                         orderFilter === tab.id
                           ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-xs'
                           : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
@@ -1850,8 +1855,8 @@ const AdminDashboard = ({
                   ))}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <div className="relative">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-grow sm:flex-grow-0">
                     <Search
                       size={14}
                       className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
@@ -1861,7 +1866,7 @@ const AdminDashboard = ({
                       value={orderSearch}
                       onChange={(e) => setOrderSearch(e.target.value)}
                       placeholder="N° commande ou client..."
-                      className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 rounded-md pl-8 pr-3 py-1.5 text-xs w-52 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
+                      className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 rounded-md pl-8 pr-3 py-1.5 text-xs w-full sm:w-52 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                     />
                   </div>
                   <button
@@ -1869,7 +1874,7 @@ const AdminDashboard = ({
                       setEditingOrder(null);
                       setOrderModalOpen(true);
                     }}
-                    className="px-3.5 py-1.5 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 text-xs font-medium rounded-md hover:bg-neutral-800 dark:hover:bg-[#E5C158] inline-flex items-center gap-1.5 whitespace-nowrap"
+                    className="px-3.5 py-1.5 bg-neutral-900 dark:bg-[#D4AF37] text-white dark:text-neutral-950 text-xs font-medium rounded-md hover:bg-neutral-800 dark:hover:bg-[#E5C158] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                   >
                     <Plus size={14} />
                     Créer commande
@@ -1960,7 +1965,7 @@ const AdminDashboard = ({
           {activeTab === 'users' && (
             <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800">
               <div className="p-4 border-b border-neutral-200 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-900 p-1 rounded-md">
+                <div className="flex items-center gap-1 bg-neutral-100 dark:bg-neutral-900 p-1 rounded-md overflow-x-auto max-w-full scrollbar-hide">
                   {(
                     [
                       { id: 'all', label: `Tous (${users.length})` },
@@ -1977,7 +1982,7 @@ const AdminDashboard = ({
                     <button
                       key={tab.id}
                       onClick={() => setUserRoleFilter(tab.id)}
-                      className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
+                      className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
                         userRoleFilter === tab.id
                           ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-xs'
                           : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
@@ -1988,7 +1993,7 @@ const AdminDashboard = ({
                   ))}
                 </div>
 
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                   <Search
                     size={14}
                     className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
@@ -1998,7 +2003,7 @@ const AdminDashboard = ({
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Rechercher un utilisateur..."
-                    className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 rounded-md pl-8 pr-3 py-1.5 text-xs w-60 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
+                    className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 rounded-md pl-8 pr-3 py-1.5 text-xs w-full sm:w-60 focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37]"
                   />
                 </div>
               </div>

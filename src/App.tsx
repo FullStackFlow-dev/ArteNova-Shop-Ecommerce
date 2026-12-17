@@ -5,7 +5,7 @@ import { collection, limit, onSnapshot, query, where } from 'firebase/firestore'
 import { ArrowRight, Instagram, Facebook, Twitter, Mail, Phone, Clock } from 'lucide-react';
 import { Category, Product, CartItem, Catalog, SeoGeoConfig, StoreSettings } from './types';
 import { CURATED_CATALOGS, PRODUCTS, BLOG_POSTS, STORE_INFO } from './constants';
-import { validateEmail } from './utils/shopUtils';
+import { getCategoryAspectRatio, validateEmail } from './utils/shopUtils';
 import {
   computeStockAlert,
   DEFAULT_LOW_STOCK_THRESHOLD,
@@ -687,47 +687,47 @@ export default function App() {
       <main className="flex-grow">
         {/* Hero Banner */}
         {isDefaultView && (
-          <section className="relative min-h-[82vh] flex items-center overflow-hidden">
-            <div className="absolute right-0 top-0 w-full md:w-3/5 h-full z-0">
+          <section className="relative min-h-[540px] sm:min-h-[600px] lg:min-h-[min(78vh,740px)] flex items-center overflow-hidden">
+            <div className="absolute right-0 top-0 w-full md:w-3/5 xl:w-[56%] h-full z-0">
               <motion.div
-                initial={{ scale: 1.1, opacity: 0 }}
+                initial={{ scale: 1.06, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 1.5 }}
+                transition={{ duration: 1.3 }}
                 className="w-full h-full"
               >
                 <img
                   src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=2070&auto=format&fit=crop"
                   alt="ArtéNova Shop — Collection Mode 2026"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover object-top"
                   referrerPolicy="no-referrer"
                 />
-                <div className="absolute inset-0 bg-off-white/60 md:bg-off-white/20 dark:bg-[#0F0F0F]/80 md:dark:bg-[#0F0F0F]/45" />
+                <div className="absolute inset-0 bg-off-white/65 md:bg-off-white/25 dark:bg-[#0F0F0F]/80 md:dark:bg-[#0F0F0F]/45" />
               </motion.div>
             </div>
 
-            <div className="container mx-auto px-6 py-16 relative z-10">
-              <div className="max-w-2xl">
+            <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 relative z-10">
+              <div className="max-w-xl lg:max-w-2xl">
                 <motion.div
-                  initial={{ opacity: 0, x: -30 }}
+                  initial={{ opacity: 0, x: -24 }}
                   animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.8, delay: 0.3 }}
+                  transition={{ duration: 0.7, delay: 0.2 }}
                 >
-                  <span className="text-xs tracking-[0.6em] uppercase mb-6 block text-gold font-bold">
+                  <span className="text-[11px] sm:text-xs tracking-[0.45em] sm:tracking-[0.6em] uppercase mb-4 sm:mb-6 block text-gold font-bold">
                     {storeSettings.tagline || STORE_INFO.tagline} · 2026
                   </span>
-                  <h1 className="font-serif text-6xl sm:text-7xl md:text-9xl mb-8 leading-[0.9]">
+                  <h1 className="font-serif text-5xl sm:text-6xl lg:text-7xl xl:text-8xl mb-6 sm:mb-8 leading-[0.92]">
                     Arté
                     <br />
-                    <span className="italic ml-8 md:ml-12">Nova</span>
+                    <span className="italic ml-6 sm:ml-8 md:ml-12">Nova</span>
                   </h1>
-                  <p className="text-lg md:text-xl text-charcoal/80 dark:text-off-white/85 mb-10 font-light leading-relaxed max-w-md">
+                  <p className="text-base sm:text-lg lg:text-xl text-charcoal/80 dark:text-off-white/85 mb-8 sm:mb-10 font-light leading-relaxed max-w-md">
                     Découvrez notre sélection de créations de mode de qualité supérieure. Chaque
                     pièce est pensée avec exigence pour incarner l’excellence et l’intemporalité.
                   </p>
-                  <div className="flex flex-wrap gap-4">
+                  <div className="flex flex-wrap gap-3 sm:gap-4">
                     <button
                       onClick={() => scrollToSection('shop-grid')}
-                      className="bg-charcoal text-off-white dark:bg-off-white dark:text-charcoal px-10 py-5 text-sm font-bold tracking-[0.2em] uppercase hover:bg-gold hover:text-white dark:hover:bg-gold dark:hover:text-charcoal transition-all duration-300 flex items-center gap-4 group"
+                      className="bg-charcoal text-off-white dark:bg-off-white dark:text-charcoal px-7 sm:px-10 py-4 sm:py-5 text-xs sm:text-sm font-bold tracking-[0.2em] uppercase hover:bg-gold hover:text-white dark:hover:bg-gold dark:hover:text-charcoal transition-all duration-300 flex items-center gap-3 sm:gap-4 group"
                     >
                       Acheter maintenant
                       <ArrowRight
@@ -737,7 +737,7 @@ export default function App() {
                     </button>
                     <button
                       onClick={() => scrollToSection('about')}
-                      className="bg-white/85 dark:bg-[#181818]/85 backdrop-blur-sm border border-charcoal/20 dark:border-white/20 text-charcoal dark:text-off-white px-8 py-5 text-sm font-bold tracking-[0.2em] uppercase hover:border-gold hover:text-gold dark:hover:border-gold dark:hover:text-gold transition-all duration-300"
+                      className="bg-white/85 dark:bg-[#181818]/85 backdrop-blur-sm border border-charcoal/20 dark:border-white/20 text-charcoal dark:text-off-white px-6 sm:px-8 py-4 sm:py-5 text-xs sm:text-sm font-bold tracking-[0.2em] uppercase hover:border-gold hover:text-gold dark:hover:border-gold dark:hover:text-gold transition-all duration-300"
                     >
                       En savoir plus
                     </button>
@@ -746,7 +746,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="absolute bottom-12 left-6 hidden md:flex items-center gap-12 vertical-text text-[10px] tracking-[0.3em] font-bold opacity-30 dark:opacity-50">
+            <div className="absolute bottom-10 left-6 hidden xl:flex items-center gap-12 vertical-text text-[10px] tracking-[0.3em] font-bold opacity-30 dark:opacity-50">
               <span>{storeSettings.location || STORE_INFO.location}</span>
               <span>Qualité Premium</span>
               <span>2026</span>
@@ -757,10 +757,10 @@ export default function App() {
         )}
 
         {/* Product Grid Section */}
-        <section id="shop-grid" className="py-24 container mx-auto px-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+        <section id="shop-grid" className="py-16 sm:py-20 lg:py-24 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 sm:mb-10">
             <div>
-              <h2 className="font-serif text-4xl md:text-5xl mb-3">
+              <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl mb-3">
                 {showWishlistOnly
                   ? 'Mes Favoris'
                   : activeCatalog
@@ -793,10 +793,10 @@ export default function App() {
 
           {/* Curated & Live Catalog Filter Strip */}
           {liveCatalogs.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 mb-12">
+            <div className="flex items-center gap-2 overflow-x-auto pb-2 lg:flex-wrap lg:overflow-visible lg:pb-0 scrollbar-hide mb-10 sm:mb-12">
               <button
                 onClick={() => setActiveCatalogId('all')}
-                className={`px-4 py-2 text-[10px] font-bold uppercase tracking-[0.2em] border transition-colors ${
+                className={`px-3.5 sm:px-4 py-2 text-[10px] font-bold uppercase tracking-[0.18em] border transition-colors whitespace-nowrap shrink-0 ${
                   activeCatalogId === 'all'
                     ? 'bg-charcoal text-white border-charcoal dark:bg-gold dark:text-charcoal dark:border-gold'
                     : 'bg-white dark:bg-[#181818] text-charcoal/70 dark:text-off-white/75 border-charcoal/15 dark:border-white/15 hover:border-gold'
@@ -830,7 +830,7 @@ export default function App() {
                         }
                       }
                     }}
-                    className={`px-4 py-2 text-[10px] font-bold uppercase tracking-[0.2em] border transition-colors ${
+                    className={`px-3.5 sm:px-4 py-2 text-[10px] font-bold uppercase tracking-[0.18em] border transition-colors whitespace-nowrap shrink-0 ${
                       activeCatalogId === cat.id
                         ? 'bg-charcoal text-white border-charcoal dark:bg-gold dark:text-charcoal dark:border-gold'
                         : 'bg-white dark:bg-[#181818] text-charcoal/70 dark:text-off-white/75 border-charcoal/15 dark:border-white/15 hover:border-gold'
@@ -844,11 +844,16 @@ export default function App() {
           )}
 
           {filteredProducts.length > 0 ? (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-12 gap-x-4 md:gap-y-16 md:gap-x-8">
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-y-10 gap-x-4 sm:gap-x-6 xl:gap-x-8 xl:gap-y-14">
               {filteredProducts.map((product: Product) => (
                 <ProductCard
                   key={product.id}
                   product={product}
+                  aspectClass={
+                    activeCategory === 'Toutes'
+                      ? 'aspect-[4/5]'
+                      : getCategoryAspectRatio(activeCategory)
+                  }
                   isWishlisted={wishlist.includes(product.id)}
                   onAddToCart={(p: Product) => addToCart(p)}
                   onToggleWishlist={toggleWishlist}
@@ -919,18 +924,18 @@ export default function App() {
         {isDefaultView && <BlogSection posts={BLOG_POSTS} />}
 
         {/* Newsletter / CTA Section */}
-        <section className="bg-charcoal dark:bg-[#141414] dark:border-y dark:border-white/10 py-28 overflow-hidden relative">
-          <div className="container mx-auto px-6 relative z-10 text-center">
-            <h2 className="font-serif text-4xl md:text-6xl text-off-white mb-6">
+        <section className="bg-charcoal dark:bg-[#141414] dark:border-y dark:border-white/10 py-16 sm:py-24 overflow-hidden relative">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
+            <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl text-off-white mb-4 sm:mb-6">
               Abonnez-vous à notre Newsletter
             </h2>
-            <p className="text-off-white/60 mb-12 max-w-lg mx-auto font-light leading-relaxed">
+            <p className="text-off-white/60 mb-8 sm:mb-12 max-w-lg mx-auto font-light leading-relaxed text-sm sm:text-base">
               Recevez nos dernières offres, sorties exclusives, nouveautés et 15% de réduction sur
               votre première commande.
             </p>
             <form
               onSubmit={handleNewsletterSubmit}
-              className="max-w-md mx-auto flex flex-col sm:flex-row gap-4"
+              className="max-w-md mx-auto flex flex-col sm:flex-row gap-3 sm:gap-4"
             >
               <div className="flex-grow relative">
                 <Mail
@@ -943,12 +948,12 @@ export default function App() {
                   value={newsletterEmail}
                   onChange={(e) => setNewsletterEmail(e.target.value)}
                   placeholder="Votre adresse email"
-                  className="w-full bg-white/5 border border-white/10 rounded-sm py-5 pl-12 pr-4 text-off-white focus:outline-none focus:border-gold transition-colors font-light"
+                  className="w-full bg-white/5 border border-white/10 rounded-sm py-4 sm:py-5 pl-12 pr-4 text-off-white focus:outline-none focus:border-gold transition-colors font-light"
                 />
               </div>
               <button
                 type="submit"
-                className="bg-off-white text-charcoal px-10 py-5 font-bold tracking-widest uppercase hover:bg-gold hover:text-off-white transition-all duration-300"
+                className="bg-off-white text-charcoal px-8 sm:px-10 py-4 sm:py-5 font-bold tracking-widest uppercase hover:bg-gold hover:text-off-white transition-all duration-300 shrink-0"
               >
                 S'inscrire
               </button>
@@ -962,7 +967,7 @@ export default function App() {
         id="contact"
         className="bg-white dark:bg-[#141414] border-t border-charcoal/10 dark:border-white/10 pt-10 pb-6 transition-colors duration-200"
       >
-        <div className="container mx-auto px-6">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
           {/* Contact Banner */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pb-8 mb-8 border-b border-charcoal/10 dark:border-white/10">
             <a
@@ -1008,8 +1013,8 @@ export default function App() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 lg:gap-10 mb-6">
-            <div className="md:col-span-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10 mb-6">
+            <div className="sm:col-span-2 lg:col-span-1">
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-9 h-9 border-2 border-charcoal dark:border-off-white rounded-sm flex items-center justify-center">
                   <span className="font-serif text-lg font-light">A</span>

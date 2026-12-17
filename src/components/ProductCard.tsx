@@ -1,7 +1,11 @@
 import { motion } from 'motion/react';
 import { Plus, Eye, Heart, Star } from 'lucide-react';
 import { Product } from '../types';
-import { formatPrice } from '../utils/shopUtils';
+import {
+  formatPrice,
+  getCategoryAspectRatio,
+  getProductImageObjectPosition,
+} from '../utils/shopUtils';
 import {
   formatRemainingStockLabel,
   getProductLowStockThreshold,
@@ -10,6 +14,7 @@ import {
 
 interface ProductCardProps {
   product: Product;
+  aspectClass?: string;
   isWishlisted?: boolean;
   onAddToCart: (p: Product) => void;
   onViewDetails: (p: Product) => void;
@@ -18,6 +23,7 @@ interface ProductCardProps {
 
 const ProductCard = ({
   product,
+  aspectClass,
   isWishlisted,
   onAddToCart,
   onViewDetails,
@@ -28,6 +34,8 @@ const ProductCard = ({
   const lowThreshold = getProductLowStockThreshold(product);
   const isOutOfStock = stockLevel <= 0;
   const isLowStock = stockLevel > 0 && stockLevel <= lowThreshold;
+  const resolvedAspect = aspectClass ?? getCategoryAspectRatio(product.category, true);
+  const imagePositionClass = getProductImageObjectPosition(product.category);
   const discountPercent =
     product.originalPrice && product.originalPrice > product.price
       ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
@@ -43,16 +51,16 @@ const ProductCard = ({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.4 }}
-      className="group relative flex flex-col gap-4"
+      className="group relative flex flex-col gap-3 sm:gap-4 h-full"
     >
       <div
         onClick={() => onViewDetails(product)}
-        className="relative aspect-[3/4] overflow-hidden bg-off-white dark:bg-[#1B1B1B] cursor-pointer"
+        className={`relative ${resolvedAspect} overflow-hidden bg-off-white dark:bg-[#1B1B1B] cursor-pointer`}
       >
         <img
           src={product.image}
           alt={product.name}
-          className={`w-full h-full object-cover transition-all duration-700 ${
+          className={`w-full h-full object-cover ${imagePositionClass} transition-all duration-700 ${
             secondaryImage ? 'group-hover:opacity-0' : 'group-hover:scale-105'
           } ${isOutOfStock ? 'opacity-60 grayscale' : ''}`}
           referrerPolicy="no-referrer"
@@ -62,7 +70,7 @@ const ProductCard = ({
           <img
             src={secondaryImage}
             alt={`${product.name} — vue alternative`}
-            className={`absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-700 ${
+            className={`absolute inset-0 w-full h-full object-cover ${imagePositionClass} opacity-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-700 ${
               isOutOfStock ? 'grayscale' : ''
             }`}
             referrerPolicy="no-referrer"

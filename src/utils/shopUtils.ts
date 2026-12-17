@@ -21,3 +21,17 @@ export function formatDate(date: Date): string {
 export function validateEmail(email: string): boolean {
   return /\S+@\S+\.\S+/.test(email.trim());
 }
+
+export function getCategoryAspectRatio(
+  category?: string,
+  uniformPortrait = false
+): string {
+  if (uniformPortrait) return 'aspect-[4/5]';
+  if (category === 'Chaussures') return 'aspect-[4/3]';
+  if (category === 'Accessoires') return 'aspect-square';
+  return 'aspect-[4/5]';
+}
+
+export function getProductImageObjectPosition(category?: string): string {
+  return category === 'Vêtements' ? 'object-top' : 'object-center';
+}

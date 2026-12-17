@@ -70,23 +70,23 @@ const AdminCatalogModal = ({ isOpen, catalog, onClose, onSave }: AdminCatalogMod
   };
 
   return (
-    <div className="fixed inset-0 z-[320] flex items-center justify-center bg-neutral-950/70 backdrop-blur-xs p-4">
-      <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 w-full max-w-lg overflow-hidden flex flex-col shadow-xl text-neutral-900 dark:text-neutral-100">
-        <div className="px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between bg-neutral-50 dark:bg-neutral-900/80">
-          <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+    <div className="fixed inset-0 z-[320] flex items-center justify-center bg-neutral-950/70 backdrop-blur-xs p-3 sm:p-4">
+      <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 w-full max-w-lg max-h-[92dvh] overflow-hidden flex flex-col shadow-xl text-neutral-900 dark:text-neutral-100">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between bg-neutral-50 dark:bg-neutral-900/80">
+          <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100 pr-2">
             {isNew ? 'Nouveau catalogue' : `Modifier : ${catalog.name}`}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="p-2 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-200/60 dark:hover:bg-neutral-800 rounded-md"
+            className="p-2 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-200/60 dark:hover:bg-neutral-800 rounded-md shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 text-sm">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 overflow-y-auto space-y-4 text-sm">
           <div>
             <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
               Nom du catalogue *
@@ -129,7 +129,7 @@ const AdminCatalogModal = ({ isOpen, catalog, onClose, onSave }: AdminCatalogMod
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4 items-center">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
             <div>
               <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
                 Statut
@@ -143,7 +143,7 @@ const AdminCatalogModal = ({ isOpen, catalog, onClose, onSave }: AdminCatalogMod
                 <option value="draft">Brouillon</option>
               </select>
             </div>
-            <label className="flex items-center gap-2.5 pt-5 cursor-pointer">
+            <label className="flex items-center gap-2.5 sm:pt-5 cursor-pointer">
               <input
                 type="checkbox"
                 checked={featured}

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, ChangeEvent, FormEvent } from 'react';
 import { X, Save, Image as ImageIcon, Upload, Trash2, AlertTriangle } from 'lucide-react';
 import { Catalog, Product, ProductCategory, ProductStatus } from '../../types';
+import { getCategoryAspectRatio, getProductImageObjectPosition } from '../../utils/shopUtils';
 import {
   computeStockAlert,
   DEFAULT_LOW_STOCK_THRESHOLD,
@@ -249,9 +250,9 @@ const AdminProductModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[320] flex items-center justify-center bg-neutral-950/70 backdrop-blur-xs p-4">
-      <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 w-full max-w-3xl max-h-[92vh] overflow-hidden flex flex-col shadow-xl text-neutral-900 dark:text-neutral-100">
-        <div className="px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between bg-neutral-50 dark:bg-neutral-900/80">
+    <div className="fixed inset-0 z-[320] flex items-center justify-center bg-neutral-950/70 backdrop-blur-xs p-3 sm:p-4">
+      <div className="bg-white dark:bg-[#111827] border border-neutral-200 dark:border-neutral-800 w-full max-w-3xl max-h-[92dvh] overflow-hidden flex flex-col shadow-xl text-neutral-900 dark:text-neutral-100">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between bg-neutral-50 dark:bg-neutral-900/80">
           <div>
             <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
               {isNew ? 'Ajouter un produit' : `Modifier : ${product.name}`}
@@ -264,13 +265,13 @@ const AdminProductModal = ({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="p-2 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-200/60 dark:hover:bg-neutral-800 rounded-md transition-colors"
+            className="p-2 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-200/60 dark:hover:bg-neutral-800 rounded-md transition-colors shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-6 text-sm">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 overflow-y-auto space-y-6 text-sm">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Main Column */}
             <div className="md:col-span-2 space-y-4">
@@ -550,12 +551,14 @@ const AdminProductModal = ({
                   className="w-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-neutral-900 dark:focus:border-[#D4AF37] mb-2"
                 />
 
-                <div className="aspect-[4/3] bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md overflow-hidden flex items-center justify-center relative group">
+                <div
+                  className={`${getCategoryAspectRatio(category)} max-h-64 bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md overflow-hidden flex items-center justify-center relative group`}
+                >
                   {image ? (
                     <img
                       src={image}
                       alt={name || 'Aperçu'}
-                      className="w-full h-full object-cover"
+                      className={`w-full h-full object-cover ${getProductImageObjectPosition(category)}`}
                       referrerPolicy="no-referrer"
                     />
                   ) : (
@@ -601,7 +604,7 @@ const AdminProductModal = ({
                               src={imgUrl}
                               alt={`Aperçu ${idx + 1}`}
                               onClick={() => setImage(imgUrl)}
-                              className="w-full h-full object-cover"
+                              className={`w-full h-full object-cover ${getProductImageObjectPosition(category)}`}
                             />
                             <button
                               type="button"
